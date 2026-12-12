@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import EventCategory, Event
+from api.db.models import Event, EventCategory
 
 
 class EventRepoProtocol(Protocol):

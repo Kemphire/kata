@@ -6,6 +6,8 @@ from helpers import register_user, seed_admin_user, seed_event
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.db.models import EventCategory
+
 EVENT_POST_PAYLOAD = {
     "event_code": 776,
     "name": "Event 1",
@@ -152,14 +154,14 @@ async def test_search_filters_by_category(
         user_id,
         event_code=next(_event_code_counter),
         name="Match",
-        category="sports",
+        category=EventCategory.SPORTS,
     )
     await seed_event(
         session,
         user_id,
         event_code=next(_event_code_counter),
         name="Other",
-        category="conference",
+        category=EventCategory.CONFERENCE,
     )
 
     response = await async_client.get("/events/search", params={"category": "sports"})

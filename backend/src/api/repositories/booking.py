@@ -77,7 +77,9 @@ class BookingRepository:
         for field, value in changes.items():
             setattr(booking, field, value)
         await self._session.commit()
-        await self._session.refresh(booking, attribute_names=["event", "booked_by","updated_at"])
+        await self._session.refresh(
+            booking, attribute_names=["event", "booked_by", "updated_at"]
+        )
         return booking
 
     async def confirmed_ticket_count(self, event_id: UUID) -> int:

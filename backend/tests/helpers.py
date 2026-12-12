@@ -49,6 +49,7 @@ async def seed_event(
     await session.refresh(event)
     return event
 
+
 async def seed_admin_user(
     async_client: AsyncClient, session: AsyncSession
 ) -> tuple[dict[str, str], UUID]:

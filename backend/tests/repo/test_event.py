@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import EventCategory, Event, User
+from api.db.models import Event, EventCategory, User
 from api.repositories.event import EventRepository
 
 _event_code_counter = count(1)
@@ -18,9 +18,7 @@ def repo(session: AsyncSession) -> EventRepository:
 
 @pytest.fixture
 async def user(session: AsyncSession) -> User:
-    u = User(
-        name="Event Owner", email=f"{uuid4()}@example.com", password_hash="hashed"
-    )
+    u = User(name="Event Owner", email=f"{uuid4()}@example.com", password_hash="hashed")
     session.add(u)
     await session.commit()
     await session.refresh(u)
