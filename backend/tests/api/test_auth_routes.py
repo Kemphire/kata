@@ -21,7 +21,7 @@ async def test_login_returns_access_token(async_client: AsyncClient):
         json={
             "name": "Test User",
             "email": "test@example.com",
-            "password": "secret123",
+            "password": "secret123akd",
         },
     )
 

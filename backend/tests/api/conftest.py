@@ -1,5 +1,6 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from testcontainers.community.postgres import PostgresContainer
 
 from api.core.config import Settings
@@ -8,7 +9,7 @@ from api.db.models import Base
 from api.main import create_app
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 async def app():
     test_app = create_app()
     with PostgresContainer("postgres:19-alpine") as postgres:
@@ -26,6 +27,16 @@ async def app():
 
         await engine.dispose()
 
+@pytest.fixture(autouse=True)
+async def clean_db(app):
+    async with app.state.session_factory() as session:
+        tables = ", ".join(
+            f'"{t.name}"' for t in reversed(Base.metadata.sorted_tables)
+        )
+        await session.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
+        await session.commit()
+    yield
+    await app.state.engine.dispose()
 
 @pytest.fixture
 async def async_client(app):
