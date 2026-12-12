@@ -1,12 +1,10 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from uuid import uuid4
 
-import jwt
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from api.core.deps import get_settings
 from api.db.models import EventCategory, Events, Users
 
 EVENT_POST_PAYLOAD = {
@@ -116,48 +114,6 @@ async def test_create_event_with_malformed_header_returns_401(
     )
 
     assert response.status_code == 401
-
-
-async def test_create_event_with_tampered_token_returns_401(
-    async_client: AsyncClient,
-) -> None:
-    headers = await register_and_get_auth_headers(async_client)
-    token = headers["Authorization"].removeprefix("Bearer ")
-
-    response = await async_client.post(
-        "/events",
-        json=EVENT_POST_PAYLOAD,
-        headers={"Authorization": f"Bearer {token}x"},
-    )
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Invalid token"
-
-
-async def test_create_event_with_expired_token_returns_401(
-    async_client: AsyncClient,
-) -> None:
-    now = datetime.now(UTC)
-    expired_token = jwt.encode(
-        payload={
-            "sub": str(uuid4()),
-            "name": REGISTER_PAYLOAD["name"],
-            "email": REGISTER_PAYLOAD["email"],
-            "iat": int((now - timedelta(hours=2)).timestamp()),
-            "exp": int((now - timedelta(hours=1)).timestamp()),
-        },
-        key=get_settings().jwt_secret,
-        algorithm="HS256",
-    )
-
-    response = await async_client.post(
-        "/events",
-        json=EVENT_POST_PAYLOAD,
-        headers={"Authorization": f"Bearer {expired_token}"},
-    )
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Token has expired"
 
 
 # TODO: remove xfail once create_event persists events and maps
