@@ -73,7 +73,9 @@ async def require_auth(
         stmt = (
             select(User)
             .where(User.id == token_payload.sub)
-            .options(joinedload(User.roles), joinedload(Role.permissions))
+            .options(
+                joinedload(User.roles).joinedload(Role.permissions),
+            )
         )
 
         user = await session.scalar(stmt)

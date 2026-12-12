@@ -47,7 +47,7 @@ class BookingRepository:
         )
         self._session.add(booking)
         await self._session.commit()
-        await self._session.refresh(booking)
+        await self._session.refresh(booking, attribute_names=["event", "booked_by"])
         return booking
 
     async def get(self, booking_id: UUID) -> Booking | None:
@@ -77,7 +77,7 @@ class BookingRepository:
         for field, value in changes.items():
             setattr(booking, field, value)
         await self._session.commit()
-        await self._session.refresh(booking)
+        await self._session.refresh(booking, attribute_names=["event", "booked_by","updated_at"])
         return booking
 
     async def confirmed_ticket_count(self, event_id: UUID) -> int:

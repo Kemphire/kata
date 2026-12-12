@@ -35,7 +35,7 @@ async def create_event(
     request: EventCreate, user: CurrentUser, event_service: EventServiceDep
 ) -> EventResponse:
     try:
-        event = await event_service.create_event(owner_id=user.sub, data=request)
+        event = await event_service.create_event(owner_id=user.id, data=request)
     except DuplicateEventCode as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -88,7 +88,7 @@ async def update_event(
 ) -> EventResponse:
     try:
         event = await event_service.update_event(
-            event_id=id, owner_id=user.sub, data=request
+            event_id=id, owner_id=user.id, data=request
         )
     except EventDoesNotExist as exc:
         raise HTTPException(
@@ -121,7 +121,7 @@ async def delete_event(
     id: UUID, user: CurrentUser, event_service: EventServiceDep
 ) -> None:
     try:
-        await event_service.delete_event(event_id=id, owner_id=user.sub)
+        await event_service.delete_event(event_id=id, owner_id=user.id)
     except EventDoesNotExist as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -143,7 +143,7 @@ async def add_seats_to_event(
 ) -> EventResponse:
     try:
         event = await event_service.add_seats(
-            event_id=id, owner_id=user.sub, seats=request.seats
+            event_id=id, owner_id=user.id, seats=request.seats
         )
     except EventDoesNotExist as exc:
         raise HTTPException(

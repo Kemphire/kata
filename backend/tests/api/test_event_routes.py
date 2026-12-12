@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import count
 from uuid import uuid4
 
-from helpers import register_user, seed_event
+from helpers import register_user, seed_admin_user, seed_event
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -485,3 +485,140 @@ async def test_add_seats_by_non_owner_returns_403(
 
     assert response.status_code == 403
     assert response.json()["detail"] == "Not the event owner"
+
+
+async def test_create_event_as_admin_returns_created_event(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, _ = await seed_admin_user(async_client, session)
+
+    response = await async_client.post(
+        "/events", json=EVENT_POST_PAYLOAD, headers=headers
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["event_code"] == EVENT_POST_PAYLOAD["event_code"]
+    assert body["name"] == EVENT_POST_PAYLOAD["name"]
+    assert body["category"] == EVENT_POST_PAYLOAD["category"]
+    assert body["ticket_price"] == EVENT_POST_PAYLOAD["ticket_price"]
+    assert body["venue"] == EVENT_POST_PAYLOAD["venue"]
+    assert body["capacity"] == EVENT_POST_PAYLOAD["capacity"]
+    assert body["id"]
+
+
+async def test_create_event_by_non_admin_returns_403(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, _ = await register_user(async_client)
+
+    response = await async_client.post(
+        "/events", json=EVENT_POST_PAYLOAD, headers=headers
+    )
+
+    assert response.status_code == 403
+
+
+async def test_update_event_as_admin_returns_updated_event(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, admin_id = await seed_admin_user(async_client, session)
+    event = await seed_event(
+        session,
+        admin_id,
+        event_code=next(_event_code_counter),
+        name="Original Event",
+    )
+
+    response = await async_client.put(
+        f"/events/{event.id}",
+        json={"name": "Updated Event", "capacity": 50},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Updated Event"
+    assert body["capacity"] == 50
+    assert body["event_code"] == event.event_code
+
+
+async def test_update_event_by_non_admin_returns_403(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+
+    response = await async_client.put(
+        f"/events/{event.id}",
+        json={"name": "Updated Event"},
+        headers=headers,
+    )
+
+    assert response.status_code == 403
+
+
+async def test_delete_event_as_admin_returns_204(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, admin_id = await seed_admin_user(async_client, session)
+    event = await seed_event(
+        session, admin_id, event_code=next(_event_code_counter), name="Event 1"
+    )
+
+    response = await async_client.delete(f"/events/{event.id}", headers=headers)
+
+    assert response.status_code == 204
+
+
+async def test_delete_event_by_non_admin_returns_403(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+
+    response = await async_client.delete(f"/events/{event.id}", headers=headers)
+
+    assert response.status_code == 403
+
+
+async def test_add_seats_as_admin_increases_capacity(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, admin_id = await seed_admin_user(async_client, session)
+    event = await seed_event(
+        session,
+        admin_id,
+        event_code=next(_event_code_counter),
+        name="Growing Event",
+        capacity=100,
+    )
+
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 50}, headers=headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(event.id)
+    assert body["capacity"] == 150
+    assert body["name"] == "Growing Event"
+
+
+async def test_add_seats_by_non_admin_returns_403(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 10}, headers=headers
+    )
+
+    assert response.status_code == 403

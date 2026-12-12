@@ -33,7 +33,7 @@ async def book_event(
 ) -> BookingResponse:
     try:
         booking = await booking_service.book_event(
-            event_id=id, user_id=user.sub, tickets=request.tickets
+            event_id=id, user_id=user.id, tickets=request.tickets
         )
     except EventDoesNotExist as exc:
         raise HTTPException(
@@ -57,7 +57,7 @@ async def book_event(
 async def list_bookings(
     user: CurrentUser, booking_service: BookingServiceDep
 ) -> list[BookingResponse]:
-    bookings = await booking_service.list_bookings(user_id=user.sub)
+    bookings = await booking_service.list_bookings(user_id=user.id)
     return [BookingResponse.model_validate(booking) for booking in bookings]
 
 
@@ -66,7 +66,7 @@ async def cancel_booking(
     id: UUID, user: CurrentUser, booking_service: BookingServiceDep
 ) -> BookingResponse:
     try:
-        booking = await booking_service.cancel_booking(booking_id=id, user_id=user.sub)
+        booking = await booking_service.cancel_booking(booking_id=id, user_id=user.id)
     except BookingDoesNotExist as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
