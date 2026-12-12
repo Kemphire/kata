@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -17,8 +17,10 @@ class EventCreate(BaseModel):
 
     @field_validator("starts_at", mode="after")
     @classmethod
-    def _default_naive_to_utc(cls, value: datetime) -> datetime:
-        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+    def _require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None:
+            raise ValueError("starts_at must include a timezone")
+        return value
 
 
 class EventUpdate(BaseModel):
@@ -32,12 +34,10 @@ class EventUpdate(BaseModel):
 
     @field_validator("starts_at", mode="after")
     @classmethod
-    def _default_naive_to_utc(cls, value: datetime | None) -> datetime | None:
-        return (
-            value.replace(tzinfo=UTC)
-            if value is not None and value.tzinfo is None
-            else value
-        )
+    def _require_timezone(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("starts_at must include a timezone")
+        return value
 
 
 class EventFilters(BaseModel):
@@ -51,12 +51,12 @@ class EventFilters(BaseModel):
 
     @field_validator("starts_after", "starts_before", mode="after")
     @classmethod
-    def _default_naive_to_utc(cls, value: datetime | None) -> datetime | None:
-        return (
-            value.replace(tzinfo=UTC)
-            if value is not None and value.tzinfo is None
-            else value
-        )
+    def _require_timezone(
+        cls, value: datetime | None
+    ) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("must include a timezone")
+        return value
 
 
 class EventResponse(EventCreate):
