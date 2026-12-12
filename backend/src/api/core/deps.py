@@ -9,7 +9,9 @@ from api.core.config import Settings
 from api.dto.auth import TokenPayload
 from api.exceptions.auth import InvalidToken, TokenExpired
 from api.repositories.auth import AuthRepository
+from api.repositories.event import EventRepository
 from api.services.auth import AuthService
+from api.services.event import EventService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -40,6 +42,12 @@ def get_auth_service(
         jwt_secret=settings.jwt_secret,
         access_token_expire_hours=settings.access_token_expire_hours,
     )
+
+
+def get_event_service(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> EventService:
+    return EventService(event_repo=EventRepository(session))
 
 
 async def require_auth(

@@ -1,42 +1,56 @@
-from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from datetime import datetime
+from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.core.deps import CurrentUser
+from api.core.deps import CurrentUser, get_event_service
 from api.db.models import EventCategory
-from api.dto.event import EventCreate, EventResponse, EventUpdate
+from api.dto.event import EventCreate, EventFilters, EventResponse, EventUpdate
+from api.exceptions.event import (
+    DuplicateEventCode,
+    EventConstraintViolation,
+    EventDoesNotExist,
+    EventNotOwned,
+)
+from api.services.event import EventService
 
 router = APIRouter()
 
-SKELETON_EVENT = {
-    "event_code": 1,
-    "name": "Skeleton Event",
-    "category": EventCategory.CONFERENCE,
-    "ticket_price": 10.0,
-    "venue": "TBD",
-    "starts_at": datetime.now(UTC),
-    "capacity": 1,
-}
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 
 
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
 )
-async def create_event(request: EventCreate, user: CurrentUser) -> EventResponse:
-    # TODO: persist event owned by user.sub
-    return EventResponse(id=uuid4(), **request.model_dump())
+async def create_event(
+    request: EventCreate, user: CurrentUser, event_service: EventServiceDep
+) -> EventResponse:
+    try:
+        event = await event_service.create_event(owner_id=user.sub, data=request)
+    except DuplicateEventCode as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event code already exists",
+        ) from exc
+    except EventConstraintViolation as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event violates a data constraint",
+        ) from exc
+    return EventResponse.model_validate(event)
 
 
 @router.get("")
-async def list_events() -> list[EventResponse]:
-    # TODO: query upcoming events
-    return []
+async def list_events(event_service: EventServiceDep) -> list[EventResponse]:
+    events = await event_service.list_events()
+    return [EventResponse.model_validate(event) for event in events]
 
 
 @router.get("/search")
 async def search_events(
+    event_service: EventServiceDep,
     name: str | None = None,
     venue: str | None = None,
     category: EventCategory | None = None,
@@ -45,23 +59,69 @@ async def search_events(
     starts_after: datetime | None = None,
     starts_before: datetime | None = None,
 ) -> list[EventResponse]:
-    # TODO: filter events by the given params
-    return []
+    filters = EventFilters(
+        name=name,
+        venue=venue,
+        category=category,
+        min_price=min_price,
+        max_price=max_price,
+        starts_after=starts_after,
+        starts_before=starts_before,
+    )
+    events = await event_service.search_events(filters)
+    return [EventResponse.model_validate(event) for event in events]
 
 
 @router.put("/{event_id}")
 async def update_event(
-    event_id: UUID, request: EventUpdate, user: CurrentUser
+    event_id: UUID,
+    request: EventUpdate,
+    user: CurrentUser,
+    event_service: EventServiceDep,
 ) -> EventResponse:
-    # TODO: persist updates; skeleton merges changes onto a canned event
-    changes = request.model_dump(exclude_none=True)
-    return EventResponse(id=event_id, **{**SKELETON_EVENT, **changes})
+    try:
+        event = await event_service.update_event(
+            event_id=event_id, owner_id=user.sub, data=request
+        )
+    except EventDoesNotExist as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        ) from exc
+    except EventNotOwned as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not the event owner",
+        ) from exc
+    except DuplicateEventCode as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event code already exists",
+        ) from exc
+    except EventConstraintViolation as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event violates a data constraint",
+        ) from exc
+    return EventResponse.model_validate(event)
 
 
 @router.delete(
     "/{event_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_event(event_id: UUID, user: CurrentUser) -> None:
-    # TODO: delete event
-    return None
+async def delete_event(
+    event_id: UUID, user: CurrentUser, event_service: EventServiceDep
+) -> None:
+    try:
+        await event_service.delete_event(event_id=event_id, owner_id=user.sub)
+    except EventDoesNotExist as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        ) from exc
+    except EventNotOwned as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not the event owner",
+        ) from exc

@@ -1,7 +1,6 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
@@ -40,6 +39,14 @@ async def _seed_user(session) -> Users:
     return user
 
 
+async def _create_event(async_client: AsyncClient, headers: dict[str, str]) -> dict:
+    response = await async_client.post(
+        "/events", json=EVENT_POST_PAYLOAD, headers=headers
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
 async def test_create_event_returns_created_event(async_client: AsyncClient) -> None:
     headers = await register_and_get_auth_headers(async_client)
 
@@ -74,9 +81,10 @@ async def test_search_events_returns_empty_list(async_client: AsyncClient) -> No
 
 async def test_update_event_returns_updated_event(async_client: AsyncClient) -> None:
     headers = await register_and_get_auth_headers(async_client)
+    created = await _create_event(async_client, headers)
 
     response = await async_client.put(
-        f"/events/{uuid4()}",
+        f"/events/{created['id']}",
         json={"name": "Updated Event", "capacity": 50},
         headers=headers,
     )
@@ -89,8 +97,9 @@ async def test_update_event_returns_updated_event(async_client: AsyncClient) -> 
 
 async def test_delete_event_returns_204(async_client: AsyncClient) -> None:
     headers = await register_and_get_auth_headers(async_client)
+    created = await _create_event(async_client, headers)
 
-    response = await async_client.delete(f"/events/{uuid4()}", headers=headers)
+    response = await async_client.delete(f"/events/{created['id']}", headers=headers)
 
     assert response.status_code == 204
 
@@ -116,9 +125,6 @@ async def test_create_event_with_malformed_header_returns_401(
     assert response.status_code == 401
 
 
-# TODO: remove xfail once create_event persists events and maps
-# IntegrityError on duplicate event_code to 409.
-@pytest.mark.xfail(reason="create_event skeleton does not persist events yet")
 async def test_conflict_on_duplicate_event_code(
     async_client: AsyncClient, app: FastAPI
 ) -> None:
