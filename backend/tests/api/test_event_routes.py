@@ -1,11 +1,10 @@
 from datetime import UTC, datetime, timedelta
 from itertools import count
-from uuid import UUID, uuid4
+from uuid import uuid4
 
+from helpers import register_user, seed_event
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from api.db.models import EventCategory, Events
 
 EVENT_POST_PAYLOAD = {
     "event_code": 776,
@@ -26,48 +25,8 @@ REGISTER_PAYLOAD = {
 _event_code_counter = count(1)
 
 
-async def _register_user(
-    async_client: AsyncClient,
-) -> tuple[dict[str, str], UUID]:
-    payload = {**REGISTER_PAYLOAD, "email": f"{uuid4()}@example.com"}
-    response = await async_client.post("/auth/register", json=payload)
-
-    assert response.status_code == 201
-    body = response.json()
-    headers = {"Authorization": f"Bearer {body['access_token']}"}
-    return headers, UUID(body["id"])
-
-
-async def _seed_event(
-    session: AsyncSession,
-    user_id: UUID,
-    *,
-    name: str = "Event 1",
-    category: EventCategory = EventCategory.CONCERT,
-    ticket_price: float = 45.0,
-    venue: str = "New Delhi",
-    starts_at: datetime | None = None,
-    capacity: int = 100,
-    event_code: int | None = None,
-) -> Events:
-    event = Events(
-        event_code=event_code if event_code is not None else next(_event_code_counter),
-        name=name,
-        category=category,
-        ticket_price=ticket_price,
-        venue=venue,
-        starts_at=starts_at or datetime.now(UTC) + timedelta(days=1),
-        capacity=capacity,
-        user_id=user_id,
-    )
-    session.add(event)
-    await session.commit()
-    await session.refresh(event)
-    return event
-
-
 async def test_create_event_returns_created_event(async_client: AsyncClient) -> None:
-    headers, _ = await _register_user(async_client)
+    headers, _ = await register_user(async_client)
 
     response = await async_client.post(
         "/events", json=EVENT_POST_PAYLOAD, headers=headers
@@ -94,13 +53,21 @@ async def test_list_events_returns_empty_list(async_client: AsyncClient) -> None
 async def test_list_events_returns_active_events_ordered_by_starts_at(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
+    _, user_id = await register_user(async_client)
     base = datetime.now(UTC)
-    await _seed_event(
-        session, user_id, name="Later", starts_at=base + timedelta(days=3)
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Later",
+        starts_at=base + timedelta(days=3),
     )
-    await _seed_event(
-        session, user_id, name="Sooner", starts_at=base + timedelta(days=1)
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Sooner",
+        starts_at=base + timedelta(days=1),
     )
 
     response = await async_client.get("/events")
@@ -112,9 +79,13 @@ async def test_list_events_returns_active_events_ordered_by_starts_at(
 async def test_list_events_excludes_soft_deleted_events(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    kept = await _seed_event(session, user_id, name="Kept")
-    deleted = await _seed_event(session, user_id, name="Deleted")
+    headers, user_id = await register_user(async_client)
+    kept = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Kept"
+    )
+    deleted = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Deleted"
+    )
 
     delete_response = await async_client.delete(
         f"/events/{deleted.id}", headers=headers
@@ -135,9 +106,13 @@ async def test_search_events_returns_empty_list(async_client: AsyncClient) -> No
 async def test_search_filters_by_name_case_insensitive_partial(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
-    match = await _seed_event(session, user_id, name="Summer Beats")
-    await _seed_event(session, user_id, name="Winter Gala")
+    _, user_id = await register_user(async_client)
+    match = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Summer Beats"
+    )
+    await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Winter Gala"
+    )
 
     response = await async_client.get("/events/search", params={"name": "summer"})
 
@@ -148,9 +123,17 @@ async def test_search_filters_by_name_case_insensitive_partial(
 async def test_search_filters_by_venue_case_insensitive(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
-    match = await _seed_event(session, user_id, venue="Mumbai Dome")
-    await _seed_event(session, user_id, name="Other", venue="Delhi Arena")
+    _, user_id = await register_user(async_client)
+    match = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), venue="Mumbai Dome"
+    )
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Other",
+        venue="Delhi Arena",
+    )
 
     response = await async_client.get("/events/search", params={"venue": "mumbai"})
 
@@ -161,11 +144,21 @@ async def test_search_filters_by_venue_case_insensitive(
 async def test_search_filters_by_category(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
-    match = await _seed_event(
-        session, user_id, name="Match", category=EventCategory.SPORTS
+    _, user_id = await register_user(async_client)
+    match = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Match",
+        category="sports",
     )
-    await _seed_event(session, user_id, name="Other", category=EventCategory.CONFERENCE)
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Other",
+        category="conference",
+    )
 
     response = await async_client.get("/events/search", params={"category": "sports"})
 
@@ -176,10 +169,28 @@ async def test_search_filters_by_category(
 async def test_search_filters_by_price_range_inclusive(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
-    cheap = await _seed_event(session, user_id, name="Cheap", ticket_price=10.0)
-    mid = await _seed_event(session, user_id, name="Mid", ticket_price=50.0)
-    await _seed_event(session, user_id, name="Pricey", ticket_price=100.0)
+    _, user_id = await register_user(async_client)
+    cheap = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Cheap",
+        ticket_price=10.0,
+    )
+    mid = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Mid",
+        ticket_price=50.0,
+    )
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Pricey",
+        ticket_price=100.0,
+    )
 
     response = await async_client.get(
         "/events/search", params={"min_price": 10.0, "max_price": 50.0}
@@ -192,16 +203,28 @@ async def test_search_filters_by_price_range_inclusive(
 async def test_search_filters_by_date_range(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, user_id = await _register_user(async_client)
+    _, user_id = await register_user(async_client)
     base = datetime.now(UTC)
-    early = await _seed_event(
-        session, user_id, name="Early", starts_at=base + timedelta(days=1)
+    early = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Early",
+        starts_at=base + timedelta(days=1),
     )
-    late = await _seed_event(
-        session, user_id, name="Late", starts_at=base + timedelta(days=10)
+    late = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Late",
+        starts_at=base + timedelta(days=10),
     )
-    await _seed_event(
-        session, user_id, name="Outside", starts_at=base + timedelta(days=30)
+    await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Outside",
+        starts_at=base + timedelta(days=30),
     )
 
     response = await async_client.get(
@@ -219,8 +242,13 @@ async def test_search_filters_by_date_range(
 async def test_update_event_returns_updated_event(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    event = await _seed_event(session, user_id, name="Original Event")
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Original Event",
+    )
 
     response = await async_client.put(
         f"/events/{event.id}",
@@ -238,9 +266,11 @@ async def test_update_event_returns_updated_event(
 async def test_update_event_by_non_owner_returns_403(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, owner_id = await _register_user(async_client)
-    event = await _seed_event(session, owner_id, name="Owned Event")
-    other_headers, _ = await _register_user(async_client)
+    _, owner_id = await register_user(async_client)
+    event = await seed_event(
+        session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+    other_headers, _ = await register_user(async_client)
 
     response = await async_client.put(
         f"/events/{event.id}",
@@ -255,9 +285,11 @@ async def test_update_event_by_non_owner_returns_403(
 async def test_delete_event_by_non_owner_returns_403(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    _, owner_id = await _register_user(async_client)
-    event = await _seed_event(session, owner_id, name="Owned Event")
-    other_headers, _ = await _register_user(async_client)
+    _, owner_id = await register_user(async_client)
+    event = await seed_event(
+        session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+    other_headers, _ = await register_user(async_client)
 
     response = await async_client.delete(f"/events/{event.id}", headers=other_headers)
 
@@ -268,7 +300,7 @@ async def test_delete_event_by_non_owner_returns_403(
 async def test_update_event_with_unknown_id_returns_404(
     async_client: AsyncClient,
 ) -> None:
-    headers, _ = await _register_user(async_client)
+    headers, _ = await register_user(async_client)
 
     response = await async_client.put(
         f"/events/{uuid4()}", json={"name": "Ghost Event"}, headers=headers
@@ -281,7 +313,7 @@ async def test_update_event_with_unknown_id_returns_404(
 async def test_delete_event_with_unknown_id_returns_404(
     async_client: AsyncClient,
 ) -> None:
-    headers, _ = await _register_user(async_client)
+    headers, _ = await register_user(async_client)
 
     response = await async_client.delete(f"/events/{uuid4()}", headers=headers)
 
@@ -292,8 +324,10 @@ async def test_delete_event_with_unknown_id_returns_404(
 async def test_update_deleted_event_returns_404(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    event = await _seed_event(session, user_id, name="Doomed Event")
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Doomed Event"
+    )
 
     delete_response = await async_client.delete(f"/events/{event.id}", headers=headers)
     response = await async_client.put(
@@ -307,9 +341,13 @@ async def test_update_deleted_event_returns_404(
 async def test_update_to_existing_event_code_returns_409(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    first = await _seed_event(session, user_id, name="Event A")
-    second = await _seed_event(session, user_id, name="Event B")
+    headers, user_id = await register_user(async_client)
+    first = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Event A"
+    )
+    second = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Event B"
+    )
 
     response = await async_client.put(
         f"/events/{first.id}", json={"event_code": second.event_code}, headers=headers
@@ -322,8 +360,10 @@ async def test_update_to_existing_event_code_returns_409(
 async def test_delete_event_returns_204(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    event = await _seed_event(session, user_id, name="Event 1")
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Event 1"
+    )
 
     response = await async_client.delete(f"/events/{event.id}", headers=headers)
 
@@ -354,9 +394,11 @@ async def test_create_event_with_malformed_header_returns_401(
 async def test_conflict_on_duplicate_event_code(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await _register_user(async_client)
-    await _seed_event(
-        session, user_id, event_code=int(EVENT_POST_PAYLOAD["event_code"])
+    headers, user_id = await register_user(async_client)
+    await seed_event(
+        session,
+        user_id,
+        event_code=int(EVENT_POST_PAYLOAD["event_code"]),
     )
 
     response = await async_client.post(

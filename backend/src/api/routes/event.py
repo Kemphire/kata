@@ -72,16 +72,16 @@ async def search_events(
     return [EventResponse.model_validate(event) for event in events]
 
 
-@router.put("/{event_id}")
+@router.put("/{id}")
 async def update_event(
-    event_id: UUID,
+    id: UUID,
     request: EventUpdate,
     user: CurrentUser,
     event_service: EventServiceDep,
 ) -> EventResponse:
     try:
         event = await event_service.update_event(
-            event_id=event_id, owner_id=user.sub, data=request
+            event_id=id, owner_id=user.sub, data=request
         )
     except EventDoesNotExist as exc:
         raise HTTPException(
@@ -107,14 +107,14 @@ async def update_event(
 
 
 @router.delete(
-    "/{event_id}",
+    "/{id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_event(
-    event_id: UUID, user: CurrentUser, event_service: EventServiceDep
+    id: UUID, user: CurrentUser, event_service: EventServiceDep
 ) -> None:
     try:
-        await event_service.delete_event(event_id=event_id, owner_id=user.sub)
+        await event_service.delete_event(event_id=id, owner_id=user.sub)
     except EventDoesNotExist as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -125,3 +125,8 @@ async def delete_event(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not the event owner",
         ) from exc
+
+
+@router.post("/{id}/add-seats")
+async def add_seats_to_event(id: UUID):
+    ...
