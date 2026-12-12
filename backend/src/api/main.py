@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from api.core.deps import get_settings
 from api.db.database import build_engine, build_session_factory
+from api.db.seed import seed_admin_user
 from api.routes.auth import router as auth_router
 from api.routes.booking import router as booking_router
 from api.routes.event import router as event_router
@@ -17,6 +18,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = build_session_factory(engine)
+
+    if settings.debug:
+        async with app.state.session_factory() as session:
+            await seed_admin_user(session)
 
     yield
 

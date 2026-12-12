@@ -30,7 +30,9 @@ def upgrade() -> None:
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
         ),
-        sa.Column("updated_at", sa.DateTime(), nullable=False),
+        sa.Column(
+            "updated_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
+        ),
         sa.Column("deleted_at", sa.DateTime(), nullable=False),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("email"),
@@ -55,7 +57,9 @@ def upgrade() -> None:
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
         ),
-        sa.Column("updated_at", sa.DateTime(), nullable=False),
+        sa.Column(
+            "updated_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
+        ),
         sa.Column("deleted_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("capacity > 0", name="check_capacity_atleast_zero"),
         sa.CheckConstraint("ticket_price > 0", name="check_ticket_price_atleast_zero"),
@@ -79,7 +83,9 @@ def upgrade() -> None:
         sa.Column(
             "created_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
         ),
-        sa.Column("updated_at", sa.DateTime(), nullable=False),
+        sa.Column(
+            "updated_at", sa.DateTime(), server_default=sa.text("now()"), nullable=False
+        ),
         sa.Column("deleted_at", sa.DateTime(), nullable=False),
         sa.CheckConstraint("ticket_count > 0", name="ticket_count_check__atleast_zero"),
         sa.ForeignKeyConstraint(["booked_by_id"], ["users.id"], ondelete="CASCADE"),
