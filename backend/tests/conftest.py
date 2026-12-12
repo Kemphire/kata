@@ -12,7 +12,7 @@ from api.db.models import Base
 from api.main import create_app
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 async def engine() -> AsyncGenerator[AsyncEngine]:
     with PostgresContainer("postgres:19-alpine") as postgres:
         psql_url = postgres.get_connection_url(driver="asyncpg")
