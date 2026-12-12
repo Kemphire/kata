@@ -18,6 +18,16 @@ from api.repositories.auth import AuthRepoProtocol
 password_hasher = PasswordHash((BcryptHasher(),))
 
 
+DEFAULT_USER_ROLE_NAME = "user"
+DEFAULT_USER_ROLE_PERMISSIONS: list[tuple[str, str]] = [
+    ("bookings", "create"),
+    ("bookings", "read"),
+    ("bookings", "update"),
+    ("bookings", "delete"),
+    ("event", "read"),
+]
+
+
 class AuthService:
     def __init__(
         self,
@@ -37,7 +47,19 @@ class AuthService:
             email=email,
             password_hash=self._hash_password(password),
         )
+        await self._assign_default_role(user)
         return user, self._create_access_token(user)
+
+    async def _assign_default_role(self, user: User) -> None:
+        role = await self._auth_repo.get_or_create_role(DEFAULT_USER_ROLE_NAME)
+        await self._auth_repo.assign_role_to_user(user.id, role.id)
+
+        permissions = await self._auth_repo.get_or_create_permissions(
+            DEFAULT_USER_ROLE_PERMISSIONS
+        )
+        await self._auth_repo.assign_permissions_to_role(
+            role.id, [permission.id for permission in permissions]
+        )
 
     async def login(self, email: str, password: str) -> str:
         user = await self._auth_repo.get_by_email(email)

@@ -25,8 +25,10 @@ REGISTER_PAYLOAD = {
 _event_code_counter = count(1)
 
 
-async def test_create_event_returns_created_event(async_client: AsyncClient) -> None:
-    headers, _ = await register_user(async_client)
+async def test_create_event_returns_created_event(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.post(
         "/events", json=EVENT_POST_PAYLOAD, headers=headers
@@ -79,7 +81,7 @@ async def test_list_events_returns_active_events_ordered_by_starts_at(
 async def test_list_events_excludes_soft_deleted_events(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     kept = await seed_event(
         session, user_id, event_code=next(_event_code_counter), name="Kept"
     )
@@ -242,7 +244,7 @@ async def test_search_filters_by_date_range(
 async def test_update_event_returns_updated_event(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session,
         user_id,
@@ -270,7 +272,7 @@ async def test_update_event_by_non_owner_returns_403(
     event = await seed_event(
         session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
     )
-    other_headers, _ = await register_user(async_client)
+    other_headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.put(
         f"/events/{event.id}",
@@ -289,7 +291,7 @@ async def test_delete_event_by_non_owner_returns_403(
     event = await seed_event(
         session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
     )
-    other_headers, _ = await register_user(async_client)
+    other_headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.delete(f"/events/{event.id}", headers=other_headers)
 
@@ -298,9 +300,9 @@ async def test_delete_event_by_non_owner_returns_403(
 
 
 async def test_update_event_with_unknown_id_returns_404(
-    async_client: AsyncClient,
+    async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, _ = await register_user(async_client)
+    headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.put(
         f"/events/{uuid4()}", json={"name": "Ghost Event"}, headers=headers
@@ -311,9 +313,9 @@ async def test_update_event_with_unknown_id_returns_404(
 
 
 async def test_delete_event_with_unknown_id_returns_404(
-    async_client: AsyncClient,
+    async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, _ = await register_user(async_client)
+    headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.delete(f"/events/{uuid4()}", headers=headers)
 
@@ -324,7 +326,7 @@ async def test_delete_event_with_unknown_id_returns_404(
 async def test_update_deleted_event_returns_404(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session, user_id, event_code=next(_event_code_counter), name="Doomed Event"
     )
@@ -341,7 +343,7 @@ async def test_update_deleted_event_returns_404(
 async def test_update_to_existing_event_code_returns_409(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     first = await seed_event(
         session, user_id, event_code=next(_event_code_counter), name="Event A"
     )
@@ -360,7 +362,7 @@ async def test_update_to_existing_event_code_returns_409(
 async def test_delete_event_returns_204(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session, user_id, event_code=next(_event_code_counter), name="Event 1"
     )
@@ -394,7 +396,7 @@ async def test_create_event_with_malformed_header_returns_401(
 async def test_conflict_on_duplicate_event_code(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     await seed_event(
         session,
         user_id,
@@ -412,7 +414,7 @@ async def test_conflict_on_duplicate_event_code(
 async def test_add_seats_increases_capacity(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session,
         user_id,
@@ -435,7 +437,7 @@ async def test_add_seats_increases_capacity(
 async def test_add_seats_to_deleted_event_returns_404(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session, user_id, event_code=next(_event_code_counter), name="Doomed Event"
     )
@@ -453,7 +455,7 @@ async def test_add_seats_to_deleted_event_returns_404(
 async def test_add_seats_to_past_event_returns_409(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:
-    headers, user_id = await register_user(async_client)
+    headers, user_id = await seed_admin_user(async_client, session)
     event = await seed_event(
         session,
         user_id,
@@ -477,7 +479,7 @@ async def test_add_seats_by_non_owner_returns_403(
     event = await seed_event(
         session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
     )
-    other_headers, _ = await register_user(async_client)
+    other_headers, _ = await seed_admin_user(async_client, session)
 
     response = await async_client.post(
         f"/events/{event.id}/add-seats", json={"seats": 10}, headers=other_headers

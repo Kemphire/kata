@@ -4,7 +4,8 @@ from uuid import UUID, uuid4
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Event, EventCategory, Role, Permission, UserRole
+from api.db.models import Event, EventCategory
+from api.repositories.auth import AuthRepository
 
 
 async def register_user(async_client: AsyncClient) -> tuple[dict[str, str], UUID]:
@@ -53,12 +54,11 @@ async def seed_admin_user(
 ) -> tuple[dict[str, str], UUID]:
     headers, user_id = await register_user(async_client)
 
-    role = Role(name="admin")
-    role.permissions.append(Permission(resource="*", action="*"))
-    session.add(role)
-    await session.flush()
+    repo = AuthRepository(session)
+    role = await repo.get_or_create_role("admin")
+    permissions = await repo.get_or_create_permissions([("*", "*")])
 
-    session.add(UserRole(user_id=user_id, role_id=role.id))
-    await session.commit()
+    await repo.assign_permissions_to_role(role.id, [p.id for p in permissions])
+    await repo.assign_role_to_user(user_id, role.id)
 
     return headers, user_id

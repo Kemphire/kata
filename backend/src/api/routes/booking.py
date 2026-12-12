@@ -3,7 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.core.deps import CurrentUser, get_booking_service
+from api.core.deps import get_booking_service, require_permission
+from api.db.models import User
 from api.dto.booking import BookingRequest, BookingResponse
 from api.exceptions.booking import (
     BookingDoesNotExist,
@@ -28,7 +29,7 @@ BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
 async def book_event(
     id: UUID,
     request: BookingRequest,
-    user: CurrentUser,
+    user: Annotated[User, Depends(require_permission("bookings", "create"))],
     booking_service: BookingServiceDep,
 ) -> BookingResponse:
     try:
@@ -55,7 +56,8 @@ async def book_event(
 
 @router.get("/me", response_model=list[BookingResponse])
 async def list_bookings(
-    user: CurrentUser, booking_service: BookingServiceDep
+    user: Annotated[User, Depends(require_permission("bookings", "read"))],
+    booking_service: BookingServiceDep,
 ) -> list[BookingResponse]:
     bookings = await booking_service.list_bookings(user_id=user.id)
     return [BookingResponse.model_validate(booking) for booking in bookings]
@@ -63,7 +65,9 @@ async def list_bookings(
 
 @router.post("/{id}/cancel", response_model=BookingResponse)
 async def cancel_booking(
-    id: UUID, user: CurrentUser, booking_service: BookingServiceDep
+    id: UUID,
+    user: Annotated[User, Depends(require_permission("bookings", "update"))],
+    booking_service: BookingServiceDep,
 ) -> BookingResponse:
     try:
         booking = await booking_service.cancel_booking(booking_id=id, user_id=user.id)

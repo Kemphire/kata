@@ -1,4 +1,4 @@
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -96,6 +96,28 @@ async def require_auth(
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
 
+
+def require_permission(
+    resource: str, action: str
+) -> Callable[[CurrentUser], Awaitable[User]]:
+    async def dependency(user: CurrentUser) -> User:
+        permissions = {
+            (permission.resource, permission.action)
+            for role in user.roles
+            for permission in role.permissions
+        }
+
+        if ("*", "*") in permissions:
+            return user
+
+        if (resource, action) not in permissions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )
+        return user
+
+    return dependency
 
 
 CurrentUser = Annotated[User, Depends(require_auth)]

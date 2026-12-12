@@ -4,8 +4,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.core.deps import CurrentUser, get_event_service
-from api.db.models import EventCategory
+from api.core.deps import (
+    get_event_service,
+    require_permission,
+)
+from api.db.models import EventCategory, User
 from api.dto.event import (
     AddSeatsRequest,
     EventCreate,
@@ -32,7 +35,9 @@ EventServiceDep = Annotated[EventService, Depends(get_event_service)]
     status_code=status.HTTP_201_CREATED,
 )
 async def create_event(
-    request: EventCreate, user: CurrentUser, event_service: EventServiceDep
+    request: EventCreate,
+    user: Annotated[User, Depends(require_permission("event", "create"))],
+    event_service: EventServiceDep,
 ) -> EventResponse:
     try:
         event = await event_service.create_event(owner_id=user.id, data=request)
@@ -83,7 +88,7 @@ async def search_events(
 async def update_event(
     id: UUID,
     request: EventUpdate,
-    user: CurrentUser,
+    user: Annotated[User, Depends(require_permission("event", "update"))],
     event_service: EventServiceDep,
 ) -> EventResponse:
     try:
@@ -118,7 +123,9 @@ async def update_event(
     status_code=status.HTTP_204_NO_CONTENT,
 )
 async def delete_event(
-    id: UUID, user: CurrentUser, event_service: EventServiceDep
+    id: UUID,
+    user: Annotated[User, Depends(require_permission("event", "delete"))],
+    event_service: EventServiceDep,
 ) -> None:
     try:
         await event_service.delete_event(event_id=id, owner_id=user.id)
@@ -138,7 +145,7 @@ async def delete_event(
 async def add_seats_to_event(
     id: UUID,
     request: AddSeatsRequest,
-    user: CurrentUser,
+    user: Annotated[User, Depends(require_permission("event", "update"))],
     event_service: EventServiceDep,
 ) -> EventResponse:
     try:
