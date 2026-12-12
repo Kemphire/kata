@@ -43,9 +43,15 @@ def get_auth_service(
 
 
 async def require_auth(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
 ) -> TokenPayload:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     try:
         return auth_service.verify_token(credentials.credentials)
     except TokenExpired as exc:
@@ -60,3 +66,6 @@ async def require_auth(
             detail="Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+
+
+CurrentUser = Annotated[TokenPayload, Depends(require_auth)]

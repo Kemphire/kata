@@ -1,12 +1,10 @@
 from datetime import UTC, datetime
-from typing import Annotated
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, status
 
-from api.core.deps import require_auth
+from api.core.deps import CurrentUser
 from api.db.models import EventCategory
-from api.dto.auth import TokenPayload
 from api.dto.event import EventCreate, EventResponse, EventUpdate
 
 router = APIRouter()
@@ -26,9 +24,7 @@ SKELETON_EVENT = {
     "",
     status_code=status.HTTP_201_CREATED,
 )
-async def create_event(
-    request: EventCreate, user: Annotated[TokenPayload, require_auth]
-) -> EventResponse:
+async def create_event(request: EventCreate, user: CurrentUser) -> EventResponse:
     # TODO: persist event owned by user.sub
     return EventResponse(id=uuid4(), **request.model_dump())
 
@@ -55,7 +51,7 @@ async def search_events(
 
 @router.put("/{event_id}")
 async def update_event(
-    event_id: UUID, request: EventUpdate, user: Annotated[TokenPayload, require_auth]
+    event_id: UUID, request: EventUpdate, user: CurrentUser
 ) -> EventResponse:
     # TODO: persist updates; skeleton merges changes onto a canned event
     changes = request.model_dump(exclude_none=True)
@@ -66,8 +62,6 @@ async def update_event(
     "/{event_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def delete_event(
-    event_id: UUID, user: Annotated[TokenPayload, require_auth]
-) -> None:
+async def delete_event(event_id: UUID, user: CurrentUser) -> None:
     # TODO: delete event
     return None

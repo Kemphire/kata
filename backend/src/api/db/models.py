@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum, auto
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, func, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, func, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -60,6 +60,12 @@ class Events(TimestampMixin, Base):
     bookings: Mapped[list[Bookings]] = relationship(back_populates="event")
 
     __table_args__ = (
+        Index(
+            "uq_events_event_code_active",
+            "event_code",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         CheckConstraint("capacity > 0", name="check_capacity_atleast_zero"),
         CheckConstraint("ticket_price > 0", name="check_ticket_price_atleast_zero"),
     )
