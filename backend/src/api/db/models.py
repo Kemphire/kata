@@ -51,6 +51,26 @@ class User(TimestampMixin, Base):
         secondary="user_roles",
         back_populates="users",
     )
+    refresh_tokens: Mapped[list[RefreshToken]] = relationship(back_populates="user")
+
+
+class RefreshToken(TimestampMixin, Base):
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_value_hash: Mapped[str] = mapped_column(nullable=False, unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    user: Mapped[User] = relationship(back_populates="refresh_tokens")
 
 
 class Role(TimestampMixin, Base):
