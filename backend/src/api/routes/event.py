@@ -6,9 +6,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.core.deps import CurrentUser, get_event_service
 from api.db.models import EventCategory
-from api.dto.event import EventCreate, EventFilters, EventResponse, EventUpdate
+from api.dto.event import (
+    AddSeatsRequest,
+    EventCreate,
+    EventFilters,
+    EventResponse,
+    EventUpdate,
+)
 from api.exceptions.event import (
     DuplicateEventCode,
+    EventAlreadyStarted,
     EventConstraintViolation,
     EventDoesNotExist,
     EventNotOwned,
@@ -128,5 +135,29 @@ async def delete_event(
 
 
 @router.post("/{id}/add-seats")
-async def add_seats_to_event(id: UUID):
-    ...
+async def add_seats_to_event(
+    id: UUID,
+    request: AddSeatsRequest,
+    user: CurrentUser,
+    event_service: EventServiceDep,
+) -> EventResponse:
+    try:
+        event = await event_service.add_seats(
+            event_id=id, owner_id=user.sub, seats=request.seats
+        )
+    except EventDoesNotExist as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        ) from exc
+    except EventNotOwned as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not the event owner",
+        ) from exc
+    except EventAlreadyStarted as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event has already started",
+        ) from exc
+    return EventResponse.model_validate(event)

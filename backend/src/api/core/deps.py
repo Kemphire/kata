@@ -9,8 +9,10 @@ from api.core.config import Settings
 from api.dto.auth import TokenPayload
 from api.exceptions.auth import InvalidToken, TokenExpired
 from api.repositories.auth import AuthRepository
+from api.repositories.booking import BookingRepository
 from api.repositories.event import EventRepository
 from api.services.auth import AuthService
+from api.services.booking import BookingService
 from api.services.event import EventService
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -48,6 +50,15 @@ def get_event_service(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> EventService:
     return EventService(event_repo=EventRepository(session))
+
+
+def get_booking_service(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> BookingService:
+    return BookingService(
+        booking_repo=BookingRepository(session),
+        event_repo=EventRepository(session),
+    )
 
 
 async def require_auth(

@@ -141,7 +141,9 @@ async def test_cancel_booking_after_event_starts_returns_error(
     await session.commit()
 
     booking_id = booked.json()["id"]
-    response = await async_client.post(f"/bookings/{booking_id}/cancel", headers=headers)
+    response = await async_client.post(
+        f"/bookings/{booking_id}/cancel", headers=headers
+    )
 
     assert booked.status_code == 201
     assert response.status_code == 409

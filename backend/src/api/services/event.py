@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
@@ -6,6 +7,7 @@ from api.db.models import Events
 from api.dto.event import EventCreate, EventFilters, EventUpdate
 from api.exceptions.event import (
     DuplicateEventCode,
+    EventAlreadyStarted,
     EventConstraintViolation,
     EventDoesNotExist,
     EventError,
@@ -48,6 +50,16 @@ class EventService:
         event = await self._get_active_event_or_raise(event_id)
         self._ensure_owner(event, owner_id)
         await self._event_repo.delete(event)
+
+    async def add_seats(self, event_id: UUID, owner_id: UUID, seats: int) -> Events:
+        event = await self._get_active_event_or_raise(event_id)
+        self._ensure_owner(event, owner_id)
+        self._ensure_not_started(event)
+        return await self._event_repo.update(event, capacity=event.capacity + seats)
+
+    def _ensure_not_started(self, event: Events) -> None:
+        if event.starts_at <= datetime.now(UTC):
+            raise EventAlreadyStarted
 
     async def _get_active_event_or_raise(self, event_id: UUID) -> Events:
         event = await self._event_repo.get(event_id)

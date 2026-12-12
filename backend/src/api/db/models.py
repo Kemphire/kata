@@ -89,7 +89,9 @@ class Bookings(TimestampMixin, Base):
         primary_key=True, server_default=text("gen_random_uuid()")
     )
 
-    status: Mapped[BookingStatus] = mapped_column(nullable=False, default=BookingStatus.CONFIRMED)
+    status: Mapped[BookingStatus] = mapped_column(
+        nullable=False, default=BookingStatus.CONFIRMED
+    )
     ticket_count: Mapped[int] = mapped_column(nullable=False)
     total_price: Mapped[float] = mapped_column(nullable=False)
 

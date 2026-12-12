@@ -11,7 +11,6 @@ from api.repositories.event import EventRepository
 _event_code_counter = count(1)
 
 
-
 @pytest.fixture
 def repo(session: AsyncSession) -> EventRepository:
     return EventRepository(session)
@@ -19,7 +18,9 @@ def repo(session: AsyncSession) -> EventRepository:
 
 @pytest.fixture
 async def user(session: AsyncSession) -> Users:
-    u = Users(name="Event Owner", email=f"{uuid4()}@example.com", password_hash="hashed")
+    u = Users(
+        name="Event Owner", email=f"{uuid4()}@example.com", password_hash="hashed"
+    )
     session.add(u)
     await session.commit()
     await session.refresh(u)
@@ -48,7 +49,6 @@ def _event_kwargs(
     }
 
 
-
 async def test_create_persists_event(
     repo: EventRepository, user: Users, session: AsyncSession
 ) -> None:
@@ -66,7 +66,6 @@ async def test_create_persists_event(
     persisted = await session.get(Events, event.id)
     assert persisted is not None
     assert persisted.name == "Launch Party"
-
 
 
 async def test_get_returns_event_by_id(repo: EventRepository, user: Users) -> None:
@@ -97,9 +96,15 @@ async def test_list_orders_events_by_starts_at(
     repo: EventRepository, user: Users
 ) -> None:
     base = datetime.now(UTC)
-    await repo.create(**_event_kwargs(user, name="Later", starts_at=base + timedelta(days=3)))
-    await repo.create(**_event_kwargs(user, name="Middle", starts_at=base + timedelta(days=2)))
-    await repo.create(**_event_kwargs(user, name="Sooner", starts_at=base + timedelta(days=1)))
+    await repo.create(
+        **_event_kwargs(user, name="Later", starts_at=base + timedelta(days=3))
+    )
+    await repo.create(
+        **_event_kwargs(user, name="Middle", starts_at=base + timedelta(days=2))
+    )
+    await repo.create(
+        **_event_kwargs(user, name="Sooner", starts_at=base + timedelta(days=1))
+    )
 
     events = await repo.list()
 
@@ -187,9 +192,15 @@ async def test_list_filters_by_starts_after_and_starts_before(
     repo: EventRepository, user: Users
 ) -> None:
     base = datetime.now(UTC)
-    early = await repo.create(**_event_kwargs(user, name="Early", starts_at=base + timedelta(days=1)))
-    late = await repo.create(**_event_kwargs(user, name="Late", starts_at=base + timedelta(days=10)))
-    await repo.create(**_event_kwargs(user, name="Outside", starts_at=base + timedelta(days=30)))
+    early = await repo.create(
+        **_event_kwargs(user, name="Early", starts_at=base + timedelta(days=1))
+    )
+    late = await repo.create(
+        **_event_kwargs(user, name="Late", starts_at=base + timedelta(days=10))
+    )
+    await repo.create(
+        **_event_kwargs(user, name="Outside", starts_at=base + timedelta(days=30))
+    )
 
     events = await repo.list(
         starts_after=base,

@@ -407,3 +407,81 @@ async def test_conflict_on_duplicate_event_code(
 
     assert response.status_code == 409
     assert response.json()["detail"] == "Event code already exists"
+
+
+async def test_add_seats_increases_capacity(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Growing Event",
+        capacity=100,
+    )
+
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 50}, headers=headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(event.id)
+    assert body["capacity"] == 150
+    assert body["name"] == "Growing Event"
+
+
+async def test_add_seats_to_deleted_event_returns_404(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), name="Doomed Event"
+    )
+
+    delete_response = await async_client.delete(f"/events/{event.id}", headers=headers)
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 10}, headers=headers
+    )
+
+    assert delete_response.status_code == 204
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Event not found"
+
+
+async def test_add_seats_to_past_event_returns_409(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session,
+        user_id,
+        event_code=next(_event_code_counter),
+        name="Past Event",
+        starts_at=datetime.now(UTC) - timedelta(hours=2),
+    )
+
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 10}, headers=headers
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Event has already started"
+
+
+async def test_add_seats_by_non_owner_returns_403(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    _, owner_id = await register_user(async_client)
+    event = await seed_event(
+        session, owner_id, event_code=next(_event_code_counter), name="Owned Event"
+    )
+    other_headers, _ = await register_user(async_client)
+
+    response = await async_client.post(
+        f"/events/{event.id}/add-seats", json={"seats": 10}, headers=other_headers
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == "Not the event owner"

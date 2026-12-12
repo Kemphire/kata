@@ -16,3 +16,7 @@ class DuplicateEventCode(EventError):
 
 class EventConstraintViolation(EventError):
     """Raised when the event violates a database check constraint."""
+
+
+class EventAlreadyStarted(EventError):
+    """Raised when mutating an event that has already started."""

@@ -25,6 +25,8 @@ class EventRepoProtocol(Protocol):
 
     async def get(self, event_id: UUID) -> Events | None: ...
 
+    async def get_for_update(self, event_id: UUID) -> Events | None: ...
+
     async def list(
         self,
         *,
@@ -77,6 +79,17 @@ class EventRepository:
         stmt = select(Events).where(
             Events.id == event_id,
             Events.deleted_at.is_(None),
+        )
+        return await self._session.scalar(stmt)
+
+    async def get_for_update(self, event_id: UUID) -> Events | None:
+        stmt = (
+            select(Events)
+            .where(
+                Events.id == event_id,
+                Events.deleted_at.is_(None),
+            )
+            .with_for_update()
         )
         return await self._session.scalar(stmt)
 
