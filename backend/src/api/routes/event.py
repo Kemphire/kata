@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 
 from api.core.deps import (
     get_event_service,
@@ -63,23 +63,8 @@ async def list_events(event_service: EventServiceDep) -> list[EventResponse]:
 @router.get("/search")
 async def search_events(
     event_service: EventServiceDep,
-    name: str | None = None,
-    venue: str | None = None,
-    category: EventCategory | None = None,
-    min_price: float | None = None,
-    max_price: float | None = None,
-    starts_after: datetime | None = None,
-    starts_before: datetime | None = None,
+    filters: Annotated[EventFilters, Query()]
 ) -> list[EventResponse]:
-    filters = EventFilters(
-        name=name,
-        venue=venue,
-        category=category,
-        min_price=min_price,
-        max_price=max_price,
-        starts_after=starts_after,
-        starts_before=starts_before,
-    )
     events = await event_service.search_events(filters)
     return [EventResponse.model_validate(event) for event in events]
 

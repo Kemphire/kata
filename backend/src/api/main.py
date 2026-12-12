@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 
 from api.core.deps import get_settings
 from api.db.database import build_engine, build_session_factory
@@ -30,6 +30,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Kata API", lifespan=lifespan)
+
+    @app.get("/health", status_code=status.HTTP_200_OK)
+    def health():
+        return Response(status_code=200)
 
     app.include_router(auth_router, prefix="/auth")
     app.include_router(event_router, prefix="/events")

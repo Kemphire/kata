@@ -15,10 +15,12 @@
 ### ============================================================
 
 @host = http://localhost:8000
-@normal_user_token = {{signup.response.body.access_token}}
+@normal_user_token = {{login.response.body.access_token}}
 @admin_token = {{admin_login.response.body.access_token}}
 @event_id = {{create_event.response.body.id}}
 @booking_id = {{book_event.response.body.id}}
+@admin_email = "test@email.com"
+@admin_password = "12345678"
 
 ### ============================================================
 ### SECTION 0: SETUP - NORMAL USER ACCOUNT
@@ -46,6 +48,15 @@ Content-Type: application/json
   "password": "password123"
 }
 
+### Refresh access token
+# @name refresh
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refresh_token": "{{login.response.body.refresh_token}}"
+}
+
 ### ============================================================
 ### SECTION 1: ADMIN USERS
 ### NOTE: Admin accounts cannot be created via the API.
@@ -59,17 +70,8 @@ POST {{host}}/auth/login
 Content-Type: application/json
 
 {
-  "email": "<ADMIN_EMAIL_PLACEHOLDER>",
-  "password": "<ADMIN_PASSWORD_PLACEHOLDER>"
-}
-
-### Refresh admin token (public, but handy here)
-# @name admin_refresh
-POST {{host}}/auth/refresh
-Content-Type: application/json
-
-{
-  "refresh_token": "{{admin_login.response.body.refresh_token}}"
+  "email": {{admin_email}},
+  "password": {{admin_password}}
 }
 
 ### --- Admin: Events ---
@@ -81,9 +83,9 @@ Authorization: Bearer {{admin_token}}
 Content-Type: application/json
 
 {
-  "event_code": 101,
+  "event_code": 105,
   "name": "Rock Concert",
-  "category": "CONCERT",
+  "category": "concert",
   "ticket_price": 49.99,
   "venue": "Main Arena",
   "starts_at": "2026-12-20T18:00:00Z",
@@ -109,13 +111,13 @@ Content-Type: application/json
   "seats": 50
 }
 
-### Delete an event (owner or admin) -> 204 No Content
+### Delete an event (owner and admin) -> 204 No Content
 DELETE {{host}}/events/{{event_id}}
 Authorization: Bearer {{admin_token}}
 
 ### --- Admin: Bookings ---
 
-### Cancel any user's booking (owner or admin)
+### Cancel user's booking (owner)
 POST {{host}}/bookings/{{booking_id}}/cancel
 Authorization: Bearer {{admin_token}}
 
@@ -147,36 +149,6 @@ Authorization: Bearer {{normal_user_token}}
 ### Accessible by any user or anonymous caller
 ### ============================================================
 
-### Health check / docs
-GET {{host}}/docs
-
-### Register (anyone can create an account)
-POST {{host}}/auth/register
-Content-Type: application/json
-
-{
-  "name": "Second User",
-  "email": "seconduser@example.com",
-  "password": "password123"
-}
-
-### Login (any user)
-POST {{host}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "seconduser@example.com",
-  "password": "password123"
-}
-
-### Refresh token (any user)
-POST {{host}}/auth/refresh
-Content-Type: application/json
-
-{
-  "refresh_token": "{{login.response.body.refresh_token}}"
-}
-
 ### List all events
 GET {{host}}/events
 
@@ -187,7 +159,7 @@ GET {{host}}/events/search?name=Rock
 GET {{host}}/events/search?venue=Arena&max_price=100
 
 ### Search events - by category (CONCERT | CONFERENCE | SPORTS | THEATRE)
-GET {{host}}/events/search?category=CONCERT
+GET {{host}}/events/search?category=concert
 
 ### Search events - date range (must be timezone-aware)
 GET {{host}}/events/search?starts_after=2026-12-01T00:00:00Z&starts_before=2026-12-31T23:59:59Z
