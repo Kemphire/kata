@@ -1,16 +1,24 @@
+from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
-from api.db.models import Permission, Role, RolePermission, User, UserRole
+from api.db.models import Permission, RefreshToken, Role, RolePermission, User, UserRole
 
 
 class AuthRepoProtocol(Protocol):
     async def get_by_email(self, email: str) -> User | None: ...
 
     async def create(self, name: str, email: str, password_hash: str) -> User: ...
+
+    async def create_refresh_token(
+        self, user_id: UUID, token_value_hash: str, expires_at: datetime
+    ) -> RefreshToken: ...
+
+    async def get_valid_refresh_tokens_with_user(self, user_id: UUID) -> User | None: ...
 
     async def get_or_create_role(self, name: str) -> Role: ...
 
@@ -39,6 +47,35 @@ class AuthRepository:
         await self._session.commit()
         await self._session.refresh(user)
         return user
+
+    async def create_refresh_token(
+        self, user_id: UUID, token_value_hash: str, expires_at: datetime
+    ) -> RefreshToken:
+        refresh_token = RefreshToken(
+            user_id=user_id,
+            token_value_hash=token_value_hash,
+            expires_at=expires_at,
+        )
+        self._session.add(refresh_token)
+        await self._session.commit()
+        await self._session.refresh(refresh_token)
+        return refresh_token
+
+    async def get_valid_refresh_tokens_with_user(self, user_id: UUID) -> User | None:
+        stmt = (
+            select(User)
+            .where(User.id == user_id, User.deleted_at.is_(None))
+            .options(
+                joinedload(
+                    User.refresh_tokens.and_(
+                        RefreshToken.revoked_at.is_(None),
+                        RefreshToken.deleted_at.is_(None),
+                        RefreshToken.expires_at > func.now(),
+                    )
+                )
+            )
+        )
+        return await self._session.scalar(stmt)
 
     async def get_or_create_role(self, name: str) -> Role:
         stmt = select(Role).where(Role.name == name)

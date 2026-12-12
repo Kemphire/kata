@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field
@@ -14,6 +15,7 @@ class SignupResponse(BaseModel):
     name: str
     email: EmailStr
     access_token: str
+    refresh_token: str
 
 
 class LoginRequest(BaseModel):
@@ -23,11 +25,28 @@ class LoginRequest(BaseModel):
 
 class LoginResponse(BaseModel):
     access_token: str
+    refresh_token: str
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class RefreshResponse(BaseModel):
+    access_token: str
 
 
 class TokenPayload(BaseModel):
     sub: UUID
     name: str
     email: EmailStr
+    iat: int
+    exp: int
+
+
+class RefreshTokenPayload(BaseModel):
+    sub: UUID
+    refresh_token_value: str
+    typ: Literal["refresh"]
     iat: int
     exp: int

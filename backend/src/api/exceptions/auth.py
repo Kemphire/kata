@@ -16,3 +16,7 @@ class InvalidToken(AuthError):
 
 class TokenExpired(AuthError):
     """Raised when a token's exp claim is in the past."""
+
+
+class InvalidRefreshToken(AuthError):
+    """Raised when a refresh token is unknown to the server, expired, or revoked."""

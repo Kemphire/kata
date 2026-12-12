@@ -44,7 +44,8 @@ def get_auth_service(
     return AuthService(
         auth_repo=AuthRepository(session),
         jwt_secret=settings.jwt_secret,
-        access_token_expire_hours=settings.access_token_expire_hours,
+        access_token_expire_minutes=settings.access_token_expire_minutes,
+        refresh_token_expire_days=settings.refresh_token_expire_days,
     )
 
 

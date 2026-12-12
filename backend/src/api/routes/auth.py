@@ -3,8 +3,21 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.core.deps import get_auth_service
-from api.dto.auth import LoginRequest, LoginResponse, SignupRequest, SignupResponse
-from api.exceptions.auth import UserAlreadyExists, UserDoesNotExist
+from api.dto.auth import (
+    LoginRequest,
+    LoginResponse,
+    RefreshRequest,
+    RefreshResponse,
+    SignupRequest,
+    SignupResponse,
+)
+from api.exceptions.auth import (
+    InvalidRefreshToken,
+    InvalidToken,
+    TokenExpired,
+    UserAlreadyExists,
+    UserDoesNotExist,
+)
 from api.services.auth import AuthService
 
 router = APIRouter()
@@ -18,7 +31,7 @@ async def signup(
     auth_service: AuthServiceDep,
 ) -> SignupResponse:
     try:
-        user, access_token = await auth_service.signup(
+        user, access_token, refresh_token = await auth_service.signup(
             name=request.name, email=request.email, password=request.password
         )
     except UserAlreadyExists as exc:
@@ -27,7 +40,11 @@ async def signup(
             detail="User with this email already exists",
         ) from exc
     return SignupResponse(
-        id=user.id, name=user.name, email=user.email, access_token=access_token
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        access_token=access_token,
+        refresh_token=refresh_token,
     )
 
 
@@ -37,7 +54,7 @@ async def login(
     auth_service: AuthServiceDep,
 ) -> LoginResponse:
     try:
-        access_token = await auth_service.login(
+        access_token, refresh_token = await auth_service.login(
             email=request.email, password=request.password
         )
     except UserDoesNotExist as exc:
@@ -45,4 +62,19 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials",
         ) from exc
-    return LoginResponse(access_token=access_token)
+    return LoginResponse(access_token=access_token, refresh_token=refresh_token)
+
+
+@router.post("/refresh")
+async def refresh(
+    request: RefreshRequest,
+    auth_service: AuthServiceDep,
+) -> RefreshResponse:
+    try:
+        access_token = await auth_service.refresh(request.refresh_token)
+    except (TokenExpired, InvalidToken, InvalidRefreshToken) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        ) from exc
+    return RefreshResponse(access_token=access_token)

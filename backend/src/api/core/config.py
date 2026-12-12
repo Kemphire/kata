@@ -11,4 +11,5 @@ class Settings(BaseSettings):
     db_pool_size: int = Field(default=5)
     debug: bool = Field(default=False)
     jwt_secret: str = Field(default="insecure-dev-secret")
-    access_token_expire_hours: int = Field(default=48)
+    access_token_expire_minutes: int = Field(default=15)
+    refresh_token_expire_days: int = Field(default=30)
