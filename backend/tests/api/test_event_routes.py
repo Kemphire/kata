@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import jwt
 import pytest
@@ -25,26 +25,11 @@ REGISTER_PAYLOAD = {
     "password": "secret123",
 }
 
-EVENT_CODE = 776
-
 
 async def register_and_get_auth_headers(async_client: AsyncClient) -> dict[str, str]:
     response = await async_client.post("/auth/register", json=REGISTER_PAYLOAD)
     token = response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
-
-
-def _make_event(user_id: UUID, event_code: int) -> Events:
-    return Events(
-        event_code=event_code,
-        name="Event 1",
-        category=EventCategory.CONCERT,
-        ticket_price=45.0,
-        venue="New Delhi",
-        starts_at=datetime.now(),
-        capacity=100,
-        user_id=user_id,
-    )
 
 
 async def _seed_user(session) -> Users:
@@ -181,18 +166,28 @@ async def test_create_event_with_expired_token_returns_401(
 async def test_conflict_on_duplicate_event_code(
     async_client: AsyncClient, app: FastAPI
 ) -> None:
-    # prepare: an event with code 776 already exists in the DB
     session_factory = app.state.session_factory
 
     async with session_factory() as session:
         user = await _seed_user(session)
-        session.add(_make_event(user.id, event_code=EVENT_CODE))
+        session.add(
+            Events(
+                event_code=EVENT_POST_PAYLOAD.get("event_code", 776),
+                name="Event 1",
+                category=EventCategory.CONCERT,
+                ticket_price=45.0,
+                venue="New Delhi",
+                starts_at=datetime.now(UTC),
+                capacity=100,
+                user_id=user.id,
+            )
+        )
         await session.commit()
 
-    # act via the API: creating another event with the same code must 409
     headers = await register_and_get_auth_headers(async_client)
     response = await async_client.post(
         "/events", json=EVENT_POST_PAYLOAD, headers=headers
     )
 
     assert response.status_code == 409
+    assert response.json()["detail"] == "Event code already exists"
