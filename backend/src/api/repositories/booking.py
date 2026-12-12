@@ -38,7 +38,7 @@ class BookingRepository:
         booked_by_id: UUID,
         ticket_count: int,
         total_price: float,
-    ) -> Booking | None:
+    ) -> Booking:
         booking = Booking(
             event_id=event_id,
             booked_by_id=booked_by_id,
@@ -47,7 +47,8 @@ class BookingRepository:
         )
         self._session.add(booking)
         await self._session.commit()
-        return await self.get(booking.id)
+        await self._session.refresh(booking)
+        return booking
 
     async def get(self, booking_id: UUID) -> Booking | None:
         stmt = (
@@ -72,11 +73,12 @@ class BookingRepository:
         )
         return list(await self._session.scalars(stmt))
 
-    async def update(self, booking: Booking, **changes: Any) -> Booking | None:
+    async def update(self, booking: Booking, **changes: Any) -> Booking:
         for field, value in changes.items():
             setattr(booking, field, value)
         await self._session.commit()
-        return await self.get(booking.id)
+        await self._session.refresh(booking)
+        return booking
 
     async def confirmed_ticket_count(self, event_id: UUID) -> int:
         stmt = select(func.coalesce(func.sum(Booking.ticket_count), 0)).where(

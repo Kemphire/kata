@@ -3,10 +3,12 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import joinedload
 
 from api.core.config import Settings
-from api.dto.auth import TokenPayload
+from api.db.models import Role, User
 from api.exceptions.auth import InvalidToken, TokenExpired
 from api.repositories.auth import AuthRepository
 from api.repositories.booking import BookingRepository
@@ -15,7 +17,7 @@ from api.services.auth import AuthService
 from api.services.booking import BookingService
 from api.services.event import EventService
 
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer()
 
 
 def get_settings() -> Settings:
@@ -62,17 +64,23 @@ def get_booking_service(
 
 
 async def require_auth(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
     auth_service: Annotated[AuthService, Depends(get_auth_service)],
-) -> TokenPayload:
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> User:
     try:
-        return auth_service.verify_token(credentials.credentials)
+        token_payload = auth_service.verify_token(credentials.credentials)
+        stmt = (
+            select(User)
+            .where(User.id == token_payload.sub)
+            .options(joinedload(User.roles), joinedload(Role.permissions))
+        )
+
+        user = await session.scalar(stmt)
+
+        if not user:
+            raise InvalidToken
+        return user
     except TokenExpired as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -87,4 +95,5 @@ async def require_auth(
         ) from exc
 
 
-CurrentUser = Annotated[TokenPayload, Depends(require_auth)]
+
+CurrentUser = Annotated[User, Depends(require_auth)]
