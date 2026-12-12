@@ -3,7 +3,7 @@ from uuid import UUID
 
 from sqlalchemy.exc import IntegrityError
 
-from api.db.models import Events
+from api.db.models import Event
 from api.dto.event import EventCreate, EventFilters, EventUpdate
 from api.exceptions.event import (
     DuplicateEventCode,
@@ -22,21 +22,21 @@ class EventService:
     def __init__(self, event_repo: EventRepoProtocol):
         self._event_repo = event_repo
 
-    async def create_event(self, owner_id: UUID, data: EventCreate) -> Events:
+    async def create_event(self, owner_id: UUID, data: EventCreate) -> Event:
         try:
             return await self._event_repo.create(user_id=owner_id, **data.model_dump())
         except IntegrityError as exc:
             raise self._map_integrity_error(exc) from exc
 
-    async def list_events(self) -> list[Events]:
+    async def list_events(self) -> list[Event]:
         return await self._event_repo.list()
 
-    async def search_events(self, filters: EventFilters) -> list[Events]:
+    async def search_events(self, filters: EventFilters) -> list[Event]:
         return await self._event_repo.list(**filters.model_dump(exclude_none=True))
 
     async def update_event(
         self, event_id: UUID, owner_id: UUID, data: EventUpdate
-    ) -> Events:
+    ) -> Event:
         event = await self._get_active_event_or_raise(event_id)
         self._ensure_owner(event, owner_id)
         try:
@@ -51,23 +51,23 @@ class EventService:
         self._ensure_owner(event, owner_id)
         await self._event_repo.delete(event)
 
-    async def add_seats(self, event_id: UUID, owner_id: UUID, seats: int) -> Events:
+    async def add_seats(self, event_id: UUID, owner_id: UUID, seats: int) -> Event:
         event = await self._get_active_event_or_raise(event_id)
         self._ensure_owner(event, owner_id)
         self._ensure_not_started(event)
         return await self._event_repo.update(event, capacity=event.capacity + seats)
 
-    def _ensure_not_started(self, event: Events) -> None:
+    def _ensure_not_started(self, event: Event) -> None:
         if event.starts_at <= datetime.now(UTC):
             raise EventAlreadyStarted
 
-    async def _get_active_event_or_raise(self, event_id: UUID) -> Events:
+    async def _get_active_event_or_raise(self, event_id: UUID) -> Event:
         event = await self._event_repo.get(event_id)
         if event is None:
             raise EventDoesNotExist
         return event
 
-    def _ensure_owner(self, event: Events, owner_id: UUID) -> None:
+    def _ensure_owner(self, event: Event, owner_id: UUID) -> None:
         if event.user_id != owner_id:
             raise EventNotOwned
 

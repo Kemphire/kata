@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import EventCategory, Events
+from api.db.models import EventCategory, Event
 
 
 async def register_user(async_client: AsyncClient) -> tuple[dict[str, str], UUID]:
@@ -32,8 +32,8 @@ async def seed_event(
     venue: str = "New Delhi",
     starts_at: datetime | None = None,
     capacity: int = 100,
-) -> Events:
-    event = Events(
+) -> Event:
+    event = Event(
         event_code=event_code,
         name=name,
         category=category,

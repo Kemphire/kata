@@ -5,7 +5,7 @@ from pwdlib import PasswordHash
 from pwdlib.hashers.bcrypt import BcryptHasher
 from pydantic import ValidationError
 
-from api.db.models import Users
+from api.db.models import User
 from api.dto.auth import TokenPayload
 from api.exceptions.auth import (
     InvalidToken,
@@ -29,7 +29,7 @@ class AuthService:
         self._jwt_secret = jwt_secret
         self._access_token_expire_hours = access_token_expire_hours
 
-    async def signup(self, name: str, email: str, password: str) -> tuple[Users, str]:
+    async def signup(self, name: str, email: str, password: str) -> tuple[User, str]:
         if await self._auth_repo.get_by_email(email) is not None:
             raise UserAlreadyExists(email)
         user = await self._auth_repo.create(
@@ -63,7 +63,7 @@ class AuthService:
     def _verify_password(self, password: str, password_hash: str) -> bool:
         return password_hasher.verify(password, password_hash)
 
-    def _create_access_token(self, user: Users) -> str:
+    def _create_access_token(self, user: User) -> str:
         issued_at = datetime.now(UTC)
         expires_at = issued_at + timedelta(hours=self._access_token_expire_hours)
         return jwt.encode(

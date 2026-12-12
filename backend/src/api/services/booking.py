@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from uuid import UUID
 
-from api.db.models import Bookings, BookingStatus, Events
+from api.db.models import Booking, BookingStatus, Event
 from api.exceptions.booking import (
     BookingDoesNotExist,
     BookingNotOwned,
@@ -22,7 +22,7 @@ class BookingService:
         self._booking_repo = booking_repo
         self._event_repo = event_repo
 
-    async def book_event(self, event_id: UUID, user_id: UUID, tickets: int) -> Bookings:
+    async def book_event(self, event_id: UUID, user_id: UUID, tickets: int) -> Booking:
         event = await self._get_event_for_update_or_raise(event_id)
         self._ensure_not_started(event)
         await self._ensure_capacity(event, tickets)
@@ -33,10 +33,10 @@ class BookingService:
             total_price=self._total_price(event, tickets),
         )
 
-    async def list_bookings(self, user_id: UUID) -> list[Bookings]:
+    async def list_bookings(self, user_id: UUID) -> list[Booking]:
         return await self._booking_repo.list_for_user(user_id)
 
-    async def cancel_booking(self, booking_id: UUID, user_id: UUID) -> Bookings:
+    async def cancel_booking(self, booking_id: UUID, user_id: UUID) -> Booking:
         booking = await self._get_booking_or_raise(booking_id)
         self._ensure_owner(booking, user_id)
         self._ensure_not_started(booking.event)
@@ -48,30 +48,30 @@ class BookingService:
             deleted_at=datetime.now(UTC),
         )
 
-    async def _get_event_for_update_or_raise(self, event_id: UUID) -> Events:
+    async def _get_event_for_update_or_raise(self, event_id: UUID) -> Event:
         event = await self._event_repo.get_for_update(event_id)
         if event is None:
             raise EventDoesNotExist
         return event
 
-    async def _get_booking_or_raise(self, booking_id: UUID) -> Bookings:
+    async def _get_booking_or_raise(self, booking_id: UUID) -> Booking:
         booking = await self._booking_repo.get(booking_id)
         if booking is None:
             raise BookingDoesNotExist
         return booking
 
-    def _ensure_owner(self, booking: Bookings, user_id: UUID) -> None:
+    def _ensure_owner(self, booking: Booking, user_id: UUID) -> None:
         if booking.booked_by_id != user_id:
             raise BookingNotOwned
 
-    def _ensure_not_started(self, event: Events) -> None:
+    def _ensure_not_started(self, event: Event) -> None:
         if event.starts_at <= datetime.now(UTC):
             raise EventAlreadyStarted
 
-    async def _ensure_capacity(self, event: Events, tickets: int) -> None:
+    async def _ensure_capacity(self, event: Event, tickets: int) -> None:
         confirmed = await self._booking_repo.confirmed_ticket_count(event.id)
         if confirmed + tickets > event.capacity:
             raise InsufficientCapacity
 
-    def _total_price(self, event: Events, tickets: int) -> float:
+    def _total_price(self, event: Event, tickets: int) -> float:
         return event.ticket_price * tickets

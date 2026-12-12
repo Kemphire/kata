@@ -22,7 +22,7 @@ class TimestampMixin:
     )
 
 
-class Users(TimestampMixin, Base):
+class User(TimestampMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[UUID] = mapped_column(
@@ -33,8 +33,8 @@ class Users(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(nullable=False, unique=True)
     password_hash: Mapped[str] = mapped_column(nullable=False)
 
-    events: Mapped[list[Events]] = relationship(back_populates="user")
-    bookings: Mapped[list[Bookings]] = relationship(back_populates="booked_by")
+    events: Mapped[list[Event]] = relationship(back_populates="user")
+    bookings: Mapped[list[Booking]] = relationship(back_populates="booked_by")
 
 
 class EventCategory(StrEnum):
@@ -44,7 +44,7 @@ class EventCategory(StrEnum):
     THEATRE = auto()
 
 
-class Events(TimestampMixin, Base):
+class Event(TimestampMixin, Base):
     __tablename__ = "events"
 
     id: Mapped[UUID] = mapped_column(
@@ -59,11 +59,11 @@ class Events(TimestampMixin, Base):
     capacity: Mapped[int] = mapped_column()
 
     user_id: Mapped[UUID] = mapped_column(
-        ForeignKey(f"{Users.__tablename__}.id", ondelete="CASCADE"), nullable=False
+        ForeignKey(f"{User.__tablename__}.id", ondelete="CASCADE"), nullable=False
     )
 
-    user: Mapped[Users] = relationship(back_populates="events")
-    bookings: Mapped[list[Bookings]] = relationship(back_populates="event")
+    user: Mapped[User] = relationship(back_populates="events")
+    bookings: Mapped[list[Booking]] = relationship(back_populates="event")
 
     __table_args__ = (
         Index(
@@ -82,7 +82,7 @@ class BookingStatus(StrEnum):
     CONFIRMED = auto()
 
 
-class Bookings(TimestampMixin, Base):
+class Booking(TimestampMixin, Base):
     __tablename__ = "bookings"
 
     id: Mapped[UUID] = mapped_column(
@@ -96,14 +96,14 @@ class Bookings(TimestampMixin, Base):
     total_price: Mapped[float] = mapped_column(nullable=False)
 
     event_id: Mapped[UUID] = mapped_column(
-        ForeignKey(f"{Events.__tablename__}.id", ondelete="CASCADE"), nullable=False
+        ForeignKey(f"{Event.__tablename__}.id", ondelete="CASCADE"), nullable=False
     )
     booked_by_id: Mapped[UUID] = mapped_column(
-        ForeignKey(f"{Users.__tablename__}.id", ondelete="CASCADE"), nullable=False
+        ForeignKey(f"{User.__tablename__}.id", ondelete="CASCADE"), nullable=False
     )
 
-    event: Mapped[Events] = relationship(back_populates="bookings")
-    booked_by: Mapped[Users] = relationship(back_populates="bookings")
+    event: Mapped[Event] = relationship(back_populates="bookings")
+    booked_by: Mapped[User] = relationship(back_populates="bookings")
 
     __table_args__ = (
         CheckConstraint("ticket_count > 0", name="ticket_count_check__atleast_zero"),

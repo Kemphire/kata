@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import EventCategory, Events, Users
+from api.db.models import EventCategory, Event, User
 from api.repositories.event import EventRepository
 
 _event_code_counter = count(1)
@@ -17,8 +17,8 @@ def repo(session: AsyncSession) -> EventRepository:
 
 
 @pytest.fixture
-async def user(session: AsyncSession) -> Users:
-    u = Users(
+async def user(session: AsyncSession) -> User:
+    u = User(
         name="Event Owner", email=f"{uuid4()}@example.com", password_hash="hashed"
     )
     session.add(u)
@@ -28,7 +28,7 @@ async def user(session: AsyncSession) -> Users:
 
 
 def _event_kwargs(
-    user: Users,
+    user: User,
     *,
     name: str = "Event 1",
     category: EventCategory = EventCategory.CONCERT,
@@ -50,7 +50,7 @@ def _event_kwargs(
 
 
 async def test_create_persists_event(
-    repo: EventRepository, user: Users, session: AsyncSession
+    repo: EventRepository, user: User, session: AsyncSession
 ) -> None:
     event = await repo.create(**_event_kwargs(user, name="Launch Party"))
 
@@ -63,12 +63,12 @@ async def test_create_persists_event(
     assert event.capacity == 100
     assert event.deleted_at is None
 
-    persisted = await session.get(Events, event.id)
+    persisted = await session.get(Event, event.id)
     assert persisted is not None
     assert persisted.name == "Launch Party"
 
 
-async def test_get_returns_event_by_id(repo: EventRepository, user: Users) -> None:
+async def test_get_returns_event_by_id(repo: EventRepository, user: User) -> None:
     created = await repo.create(**_event_kwargs(user))
 
     fetched = await repo.get(created.id)
@@ -82,7 +82,7 @@ async def test_get_returns_none_for_unknown_id(repo: EventRepository) -> None:
 
 
 async def test_list_returns_all_active_events(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     await repo.create(**_event_kwargs(user, name="Event A"))
     await repo.create(**_event_kwargs(user, name="Event B"))
@@ -93,7 +93,7 @@ async def test_list_returns_all_active_events(
 
 
 async def test_list_orders_events_by_starts_at(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     base = datetime.now(UTC)
     await repo.create(
@@ -112,7 +112,7 @@ async def test_list_orders_events_by_starts_at(
 
 
 async def test_list_excludes_soft_deleted_events(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     kept = await repo.create(**_event_kwargs(user, name="Kept"))
     deleted = await repo.create(**_event_kwargs(user, name="Deleted"))
@@ -124,7 +124,7 @@ async def test_list_excludes_soft_deleted_events(
 
 
 async def test_list_filters_by_name_case_insensitive(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     match = await repo.create(**_event_kwargs(user, name="Summer Beats"))
     await repo.create(**_event_kwargs(user, name="Winter Gala"))
@@ -135,7 +135,7 @@ async def test_list_filters_by_name_case_insensitive(
 
 
 async def test_list_filters_by_name_partial_match(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     match = await repo.create(**_event_kwargs(user, name="Open Mic Night"))
     await repo.create(**_event_kwargs(user, name="Rock Fest"))
@@ -145,7 +145,7 @@ async def test_list_filters_by_name_partial_match(
     assert [e.id for e in events] == [match.id]
 
 
-async def test_list_filters_by_venue(repo: EventRepository, user: Users) -> None:
+async def test_list_filters_by_venue(repo: EventRepository, user: User) -> None:
     match = await repo.create(**_event_kwargs(user, venue="Mumbai Dome"))
     await repo.create(**_event_kwargs(user, name="Other", venue="Delhi Arena"))
 
@@ -154,7 +154,7 @@ async def test_list_filters_by_venue(repo: EventRepository, user: Users) -> None
     assert [e.id for e in events] == [match.id]
 
 
-async def test_list_filters_by_category(repo: EventRepository, user: Users) -> None:
+async def test_list_filters_by_category(repo: EventRepository, user: User) -> None:
     match = await repo.create(**_event_kwargs(user, category=EventCategory.SPORTS))
     await repo.create(
         **_event_kwargs(user, name="Other", category=EventCategory.CONFERENCE)
@@ -166,7 +166,7 @@ async def test_list_filters_by_category(repo: EventRepository, user: Users) -> N
 
 
 async def test_list_filters_by_price_range_inclusive(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     cheap = await repo.create(**_event_kwargs(user, name="Cheap", ticket_price=10.0))
     mid = await repo.create(**_event_kwargs(user, name="Mid", ticket_price=50.0))
@@ -178,7 +178,7 @@ async def test_list_filters_by_price_range_inclusive(
 
 
 async def test_list_filters_by_min_price_only(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     await repo.create(**_event_kwargs(user, name="Cheap", ticket_price=10.0))
     pricey = await repo.create(**_event_kwargs(user, name="Pricey", ticket_price=100.0))
@@ -189,7 +189,7 @@ async def test_list_filters_by_min_price_only(
 
 
 async def test_list_filters_by_starts_after_and_starts_before(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     base = datetime.now(UTC)
     early = await repo.create(
@@ -211,7 +211,7 @@ async def test_list_filters_by_starts_after_and_starts_before(
 
 
 async def test_list_returns_empty_when_no_filters_match(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     await repo.create(**_event_kwargs(user, name="Real Event"))
 
@@ -219,7 +219,7 @@ async def test_list_returns_empty_when_no_filters_match(
 
 
 async def test_update_changes_and_persists_fields(
-    repo: EventRepository, user: Users, session: AsyncSession
+    repo: EventRepository, user: User, session: AsyncSession
 ) -> None:
     event = await repo.create(**_event_kwargs(user, capacity=100))
 
@@ -229,14 +229,14 @@ async def test_update_changes_and_persists_fields(
     assert updated.capacity == 25
     assert updated.ticket_price == event.ticket_price
 
-    persisted = await session.get(Events, event.id)
+    persisted = await session.get(Event, event.id)
     assert persisted is not None
     assert persisted.name == "Renamed Event"
     assert persisted.capacity == 25
 
 
 async def test_update_with_no_changes_returns_event(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     event = await repo.create(**_event_kwargs(user, name="Unchanged"))
 
@@ -246,7 +246,7 @@ async def test_update_with_no_changes_returns_event(
     assert updated.name == "Unchanged"
 
 
-async def test_delete_sets_deleted_at(repo: EventRepository, user: Users) -> None:
+async def test_delete_sets_deleted_at(repo: EventRepository, user: User) -> None:
     event = await repo.create(**_event_kwargs(user))
 
     assert event.deleted_at is None
@@ -256,7 +256,7 @@ async def test_delete_sets_deleted_at(repo: EventRepository, user: Users) -> Non
 
 
 async def test_delete_hides_event_from_get_and_list(
-    repo: EventRepository, user: Users
+    repo: EventRepository, user: User
 ) -> None:
     event = await repo.create(**_event_kwargs(user))
     await repo.delete(event)

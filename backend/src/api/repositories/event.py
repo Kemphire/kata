@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import EventCategory, Events
+from api.db.models import EventCategory, Event
 
 
 class EventRepoProtocol(Protocol):
@@ -21,11 +21,11 @@ class EventRepoProtocol(Protocol):
         venue: str,
         starts_at: datetime,
         capacity: int,
-    ) -> Events: ...
+    ) -> Event: ...
 
-    async def get(self, event_id: UUID) -> Events | None: ...
+    async def get(self, event_id: UUID) -> Event | None: ...
 
-    async def get_for_update(self, event_id: UUID) -> Events | None: ...
+    async def get_for_update(self, event_id: UUID) -> Event | None: ...
 
     async def list(
         self,
@@ -37,11 +37,11 @@ class EventRepoProtocol(Protocol):
         max_price: float | None = None,
         starts_after: datetime | None = None,
         starts_before: datetime | None = None,
-    ) -> builtins.list[Events]: ...
+    ) -> builtins.list[Event]: ...
 
-    async def update(self, event: Events, **changes: Any) -> Events: ...
+    async def update(self, event: Event, **changes: Any) -> Event: ...
 
-    async def delete(self, event: Events) -> None: ...
+    async def delete(self, event: Event) -> None: ...
 
 
 class EventRepository:
@@ -59,8 +59,8 @@ class EventRepository:
         venue: str,
         starts_at: datetime,
         capacity: int,
-    ) -> Events:
-        event = Events(
+    ) -> Event:
+        event = Event(
             user_id=user_id,
             event_code=event_code,
             name=name,
@@ -75,19 +75,19 @@ class EventRepository:
         await self._session.refresh(event)
         return event
 
-    async def get(self, event_id: UUID) -> Events | None:
-        stmt = select(Events).where(
-            Events.id == event_id,
-            Events.deleted_at.is_(None),
+    async def get(self, event_id: UUID) -> Event | None:
+        stmt = select(Event).where(
+            Event.id == event_id,
+            Event.deleted_at.is_(None),
         )
         return await self._session.scalar(stmt)
 
-    async def get_for_update(self, event_id: UUID) -> Events | None:
+    async def get_for_update(self, event_id: UUID) -> Event | None:
         stmt = (
-            select(Events)
+            select(Event)
             .where(
-                Events.id == event_id,
-                Events.deleted_at.is_(None),
+                Event.id == event_id,
+                Event.deleted_at.is_(None),
             )
             .with_for_update()
         )
@@ -103,32 +103,32 @@ class EventRepository:
         max_price: float | None = None,
         starts_after: datetime | None = None,
         starts_before: datetime | None = None,
-    ) -> builtins.list[Events]:
-        conditions = [Events.deleted_at.is_(None)]
+    ) -> builtins.list[Event]:
+        conditions = [Event.deleted_at.is_(None)]
         if name is not None:
-            conditions.append(Events.name.ilike(f"%{name}%"))
+            conditions.append(Event.name.ilike(f"%{name}%"))
         if venue is not None:
-            conditions.append(Events.venue.ilike(f"%{venue}%"))
+            conditions.append(Event.venue.ilike(f"%{venue}%"))
         if category is not None:
-            conditions.append(Events.category == category)
+            conditions.append(Event.category == category)
         if min_price is not None:
-            conditions.append(Events.ticket_price >= min_price)
+            conditions.append(Event.ticket_price >= min_price)
         if max_price is not None:
-            conditions.append(Events.ticket_price <= max_price)
+            conditions.append(Event.ticket_price <= max_price)
         if starts_after is not None:
-            conditions.append(Events.starts_at > starts_after)
+            conditions.append(Event.starts_at > starts_after)
         if starts_before is not None:
-            conditions.append(Events.starts_at < starts_before)
-        stmt = select(Events).where(*conditions).order_by(Events.starts_at)
+            conditions.append(Event.starts_at < starts_before)
+        stmt = select(Event).where(*conditions).order_by(Event.starts_at)
         return list(await self._session.scalars(stmt))
 
-    async def update(self, event: Events, **changes: Any) -> Events:
+    async def update(self, event: Event, **changes: Any) -> Event:
         for field, value in changes.items():
             setattr(event, field, value)
         await self._session.commit()
         await self._session.refresh(event)
         return event
 
-    async def delete(self, event: Events) -> None:
+    async def delete(self, event: Event) -> None:
         event.deleted_at = datetime.now(UTC)
         await self._session.commit()

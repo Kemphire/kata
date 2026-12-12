@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Bookings, BookingStatus, Events, Users
+from api.db.models import Booking, BookingStatus, Event, User
 from api.repositories.booking import BookingRepository
 
 _event_code_counter = count(1)
@@ -17,8 +17,8 @@ def repo(session: AsyncSession) -> BookingRepository:
 
 
 @pytest.fixture
-async def user(session: AsyncSession) -> Users:
-    u = Users(
+async def user(session: AsyncSession) -> User:
+    u = User(
         name="Booking User", email=f"{uuid4()}@example.com", password_hash="hashed"
     )
     session.add(u)
@@ -28,9 +28,9 @@ async def user(session: AsyncSession) -> Users:
 
 
 async def _seed_event(
-    session: AsyncSession, user: Users, *, capacity: int = 100
-) -> Events:
-    event = Events(
+    session: AsyncSession, user: User, *, capacity: int = 100
+) -> Event:
+    event = Event(
         event_code=next(_event_code_counter) + 900,
         name="Booking Event",
         category="concert",
@@ -47,8 +47,8 @@ async def _seed_event(
 
 
 async def _seed_booking(
-    repo: BookingRepository, event: Events, user: Users, *, tickets: int = 2
-) -> Bookings:
+    repo: BookingRepository, event: Event, user: User, *, tickets: int = 2
+) -> Booking:
 
     booking = await repo.create(
         event_id=event.id,
@@ -61,7 +61,7 @@ async def _seed_booking(
 
 
 async def test_create_persists_booking(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
 
@@ -75,13 +75,13 @@ async def test_create_persists_booking(
     assert booking.status == BookingStatus.CONFIRMED
     assert booking.deleted_at is None
 
-    persisted = await session.get(Bookings, booking.id)
+    persisted = await session.get(Booking, booking.id)
     assert persisted is not None
     assert persisted.ticket_count == 3
 
 
 async def test_get_returns_booking_by_id(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
     created = await _seed_booking(repo, event, user)
@@ -97,7 +97,7 @@ async def test_get_returns_none_for_unknown_id(repo: BookingRepository) -> None:
 
 
 async def test_get_returns_cancelled_booking(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
     created = await _seed_booking(repo, event, user)
@@ -113,7 +113,7 @@ async def test_get_returns_cancelled_booking(
 
 
 async def test_get_eager_loads_event_and_booked_by(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
     created = await _seed_booking(repo, event, user)
@@ -126,9 +126,9 @@ async def test_get_eager_loads_event_and_booked_by(
 
 
 async def test_list_for_user_returns_only_own_bookings(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
-    other = Users(
+    other = User(
         name="Other User", email=f"{uuid4()}@example.com", password_hash="hashed"
     )
     session.add(other)
@@ -147,7 +147,7 @@ async def test_list_for_user_returns_only_own_bookings(
 
 
 async def test_update_cancels_booking_and_sets_deleted_at(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
     booking = await _seed_booking(repo, event, user)
@@ -160,14 +160,14 @@ async def test_update_cancels_booking_and_sets_deleted_at(
     assert cancelled.status == BookingStatus.CANCELLED
     assert cancelled.deleted_at is not None
 
-    persisted = await session.get(Bookings, booking.id)
+    persisted = await session.get(Booking, booking.id)
     assert persisted
     assert persisted.status == BookingStatus.CANCELLED
     assert persisted.deleted_at is not None
 
 
 async def test_confirmed_ticket_count_sums_confirmed_bookings_only(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
     await _seed_booking(repo, event, user, tickets=2)
@@ -181,7 +181,7 @@ async def test_confirmed_ticket_count_sums_confirmed_bookings_only(
 
 
 async def test_confirmed_ticket_count_is_zero_for_event_without_bookings(
-    repo: BookingRepository, user: Users, session: AsyncSession
+    repo: BookingRepository, user: User, session: AsyncSession
 ) -> None:
     event = await _seed_event(session, user)
 
