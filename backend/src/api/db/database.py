@@ -9,7 +9,10 @@ from api.core.config import Settings
 
 
 def build_engine(settings: Settings) -> AsyncEngine:
-    return create_async_engine(url=str(settings.db_url), echo=settings.debug)
+    return create_async_engine(
+        url=str(settings.db_url), echo=settings.debug, pool_size=5
+    )
+
 
 def build_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
     return async_sessionmaker(engine, expire_on_commit=False)

@@ -12,8 +12,8 @@ class Base(DeclarativeBase):
 
 class TimestampMixin:
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column()
-    deleted_at: Mapped[datetime] = mapped_column()
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    deleted_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
 class Users(TimestampMixin, Base):
@@ -25,6 +25,7 @@ class Users(TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(nullable=False)
     email: Mapped[str] = mapped_column(nullable=False, unique=True)
+    password_hash: Mapped[str] = mapped_column(nullable=False)
 
     events: Mapped[list[Events]] = relationship(back_populates="user")
     bookings: Mapped[list[Bookings]] = relationship(back_populates="booked_by")

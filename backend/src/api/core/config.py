@@ -9,3 +9,5 @@ class Settings(BaseSettings):
 
     db_url: PostgresDsn = Field()
     debug: bool = Field(default=False)
+    jwt_secret: str = Field(default="insecure-dev-secret")
+    access_token_expire_hours: int = Field(default=48)
