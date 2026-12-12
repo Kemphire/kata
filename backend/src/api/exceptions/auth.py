@@ -8,3 +8,11 @@ class UserDoesNotExist(AuthError):
 
 class UserAlreadyExists(AuthError):
     """Raised when a user with the given email is already registered."""
+
+
+class InvalidToken(AuthError):
+    """Raised when a token is malformed, has a bad signature, or misses required claims."""
+
+
+class TokenExpired(AuthError):
+    """Raised when a token's exp claim is in the past."""

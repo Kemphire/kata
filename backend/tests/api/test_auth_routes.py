@@ -1,5 +1,3 @@
-from datetime import UTC, datetime, timedelta
-
 import jwt
 from httpx import AsyncClient
 
@@ -27,6 +25,7 @@ async def test_register_returns_user(
     assert body["name"] == REGISTER_PAYLOAD["name"]
     assert body["email"] == REGISTER_PAYLOAD["email"]
 
+
 async def test_register_duplicate_email_returns_409(
     async_client: AsyncClient,
 ) -> None:
@@ -51,6 +50,8 @@ async def test_login_returns_valid_access_token(
         algorithms=["HS256"],
     )
     assert claims["sub"] == register_response.json()["id"]
+    assert claims["name"] == REGISTER_PAYLOAD["name"]
+    assert claims["email"] == REGISTER_PAYLOAD["email"]
 
 
 async def test_login_with_wrong_password_returns_401(

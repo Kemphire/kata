@@ -27,16 +27,16 @@ async def app():
 
         await engine.dispose()
 
+
 @pytest.fixture(autouse=True)
 async def clean_db(app):
     async with app.state.session_factory() as session:
-        tables = ", ".join(
-            f'"{t.name}"' for t in reversed(Base.metadata.sorted_tables)
-        )
+        tables = ", ".join(f'"{t.name}"' for t in reversed(Base.metadata.sorted_tables))
         await session.execute(text(f"TRUNCATE TABLE {tables} RESTART IDENTITY CASCADE"))
         await session.commit()
     yield
     await app.state.engine.dispose()
+
 
 @pytest.fixture
 async def async_client(app):

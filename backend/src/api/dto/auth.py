@@ -23,3 +23,11 @@ class LoginRequest(BaseModel):
 
 class LoginResponse(BaseModel):
     access_token: str
+
+
+class TokenPayload(BaseModel):
+    sub: UUID
+    name: str
+    email: EmailStr
+    iat: int
+    exp: int

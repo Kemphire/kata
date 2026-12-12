@@ -1,12 +1,18 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
 
 import jwt
 from pwdlib import PasswordHash
 from pwdlib.hashers.bcrypt import BcryptHasher
+from pydantic import ValidationError
 
 from api.db.models import Users
-from api.exceptions.auth import UserAlreadyExists, UserDoesNotExist
+from api.dto.auth import TokenPayload
+from api.exceptions.auth import (
+    InvalidToken,
+    TokenExpired,
+    UserAlreadyExists,
+    UserDoesNotExist,
+)
 from api.repositories.auth import AuthRepoProtocol
 
 password_hasher = PasswordHash((BcryptHasher(),))
@@ -31,13 +37,25 @@ class AuthService:
             email=email,
             password_hash=self._hash_password(password),
         )
-        return user, self._create_access_token(user.id)
+        return user, self._create_access_token(user)
 
     async def login(self, email: str, password: str) -> str:
         user = await self._auth_repo.get_by_email(email)
         if user is None or not self._verify_password(password, user.password_hash):
             raise UserDoesNotExist(email)
-        return self._create_access_token(user.id)
+        return self._create_access_token(user)
+
+    def verify_token(self, token: str) -> TokenPayload:
+        try:
+            claims = jwt.decode(token, key=self._jwt_secret, algorithms=["HS256"])
+        except jwt.ExpiredSignatureError as exc:
+            raise TokenExpired from exc
+        except jwt.InvalidTokenError as exc:
+            raise InvalidToken from exc
+        try:
+            return TokenPayload(**claims)
+        except ValidationError as exc:
+            raise InvalidToken from exc
 
     def _hash_password(self, password: str) -> str:
         return password_hasher.hash(password)
@@ -45,12 +63,14 @@ class AuthService:
     def _verify_password(self, password: str, password_hash: str) -> bool:
         return password_hasher.verify(password, password_hash)
 
-    def _create_access_token(self, user_id: UUID) -> str:
+    def _create_access_token(self, user: Users) -> str:
         issued_at = datetime.now(UTC)
         expires_at = issued_at + timedelta(hours=self._access_token_expire_hours)
         return jwt.encode(
             payload={
-                "sub": str(user_id),
+                "sub": str(user.id),
+                "name": user.name,
+                "email": user.email,
                 "iat": int(issued_at.timestamp()),
                 "exp": int(expires_at.timestamp()),
             },

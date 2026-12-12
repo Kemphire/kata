@@ -1,12 +1,17 @@
 from collections.abc import AsyncGenerator
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from api.core.config import Settings
+from api.dto.auth import TokenPayload
+from api.exceptions.auth import InvalidToken, TokenExpired
 from api.repositories.auth import AuthRepository
 from api.services.auth import AuthService
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_settings() -> Settings:
@@ -35,3 +40,23 @@ def get_auth_service(
         jwt_secret=settings.jwt_secret,
         access_token_expire_hours=settings.access_token_expire_hours,
     )
+
+
+async def require_auth(
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> TokenPayload:
+    try:
+        return auth_service.verify_token(credentials.credentials)
+    except TokenExpired as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    except InvalidToken as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
