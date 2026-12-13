@@ -80,6 +80,24 @@ async def test_list_events_returns_active_events_ordered_by_starts_at(
     assert [event["name"] for event in response.json()] == ["Sooner", "Later"]
 
 
+async def test_list_events_includes_seats_remaining(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), capacity=100
+    )
+
+    book_response = await async_client.post(
+        f"/events/{event.id}/book", json={"tickets": 3}, headers=headers
+    )
+    response = await async_client.get("/events")
+
+    assert book_response.status_code == 201
+    assert response.status_code == 200
+    assert response.json()[0]["seats_remaining"] == 97
+
+
 async def test_list_events_excludes_soft_deleted_events(
     async_client: AsyncClient, session: AsyncSession
 ) -> None:

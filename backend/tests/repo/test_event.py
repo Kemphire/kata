@@ -5,7 +5,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Event, EventCategory, User
+from api.db.models import Booking, BookingStatus, Event, EventCategory, User
 from api.repositories.event import EventRepository
 
 _event_code_counter = count(1)
@@ -77,6 +77,41 @@ async def test_get_returns_event_by_id(repo: EventRepository, user: User) -> Non
 
 async def test_get_returns_none_for_unknown_id(repo: EventRepository) -> None:
     assert await repo.get(uuid4()) is None
+
+
+async def test_list_with_booked_counts_returns_confirmed_ticket_totals(
+    repo: EventRepository, user: User, session: AsyncSession
+) -> None:
+    event = await repo.create(**_event_kwargs(user, capacity=100))
+
+    confirmed_1 = Booking(
+        event_id=event.id,
+        booked_by_id=user.id,
+        ticket_count=2,
+        total_price=event.ticket_price * 2,
+        status=BookingStatus.CONFIRMED,
+    )
+    confirmed_2 = Booking(
+        event_id=event.id,
+        booked_by_id=user.id,
+        ticket_count=3,
+        total_price=event.ticket_price * 3,
+        status=BookingStatus.CONFIRMED,
+    )
+    cancelled = Booking(
+        event_id=event.id,
+        booked_by_id=user.id,
+        ticket_count=5,
+        total_price=event.ticket_price * 5,
+        status=BookingStatus.CANCELLED,
+        deleted_at=datetime.now(UTC),
+    )
+    session.add_all([confirmed_1, confirmed_2, cancelled])
+    await session.commit()
+
+    results = await repo.list_with_booked_counts()
+
+    assert results == [(event, 5)]
 
 
 async def test_list_returns_all_active_events(
