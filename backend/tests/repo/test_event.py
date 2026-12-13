@@ -79,7 +79,7 @@ async def test_get_returns_none_for_unknown_id(repo: EventRepository) -> None:
     assert await repo.get(uuid4()) is None
 
 
-async def test_list_with_booked_counts_returns_confirmed_ticket_totals(
+async def test_list_returns_confirmed_ticket_totals(
     repo: EventRepository, user: User, session: AsyncSession
 ) -> None:
     event = await repo.create(**_event_kwargs(user, capacity=100))
@@ -109,7 +109,7 @@ async def test_list_with_booked_counts_returns_confirmed_ticket_totals(
     session.add_all([confirmed_1, confirmed_2, cancelled])
     await session.commit()
 
-    results = await repo.list_with_booked_counts()
+    results = await repo.list()
 
     assert results == [(event, 5)]
 
@@ -122,7 +122,7 @@ async def test_list_returns_all_active_events(
 
     events = await repo.list()
 
-    assert {e.name for e in events} == {"Event A", "Event B"}
+    assert {e.name for e, _ in events} == {"Event A", "Event B"}
 
 
 async def test_list_orders_events_by_starts_at(
@@ -141,7 +141,7 @@ async def test_list_orders_events_by_starts_at(
 
     events = await repo.list()
 
-    assert [e.name for e in events] == ["Sooner", "Middle", "Later"]
+    assert [e.name for e, _ in events] == ["Sooner", "Middle", "Later"]
 
 
 async def test_list_excludes_soft_deleted_events(
@@ -153,7 +153,7 @@ async def test_list_excludes_soft_deleted_events(
 
     events = await repo.list()
 
-    assert [e.id for e in events] == [kept.id]
+    assert [e.id for e, _ in events] == [kept.id]
 
 
 async def test_list_filters_by_name_case_insensitive(
@@ -164,7 +164,7 @@ async def test_list_filters_by_name_case_insensitive(
 
     events = await repo.list(name="summer")
 
-    assert [e.id for e in events] == [match.id]
+    assert [e.id for e, _ in events] == [match.id]
 
 
 async def test_list_filters_by_name_partial_match(
@@ -175,7 +175,7 @@ async def test_list_filters_by_name_partial_match(
 
     events = await repo.list(name="Mic")
 
-    assert [e.id for e in events] == [match.id]
+    assert [e.id for e, _ in events] == [match.id]
 
 
 async def test_list_filters_by_venue(repo: EventRepository, user: User) -> None:
@@ -184,7 +184,7 @@ async def test_list_filters_by_venue(repo: EventRepository, user: User) -> None:
 
     events = await repo.list(venue="mumbai")
 
-    assert [e.id for e in events] == [match.id]
+    assert [e.id for e, _ in events] == [match.id]
 
 
 async def test_list_filters_by_category(repo: EventRepository, user: User) -> None:
@@ -195,7 +195,7 @@ async def test_list_filters_by_category(repo: EventRepository, user: User) -> No
 
     events = await repo.list(category=EventCategory.SPORTS)
 
-    assert [e.id for e in events] == [match.id]
+    assert [e.id for e, _ in events] == [match.id]
 
 
 async def test_list_filters_by_price_range_inclusive(
@@ -207,7 +207,7 @@ async def test_list_filters_by_price_range_inclusive(
 
     events = await repo.list(min_price=10.0, max_price=50.0)
 
-    assert {e.id for e in events} == {cheap.id, mid.id}
+    assert {e.id for e, _ in events} == {cheap.id, mid.id}
 
 
 async def test_list_filters_by_min_price_only(
@@ -218,7 +218,7 @@ async def test_list_filters_by_min_price_only(
 
     events = await repo.list(min_price=99.0)
 
-    assert [e.id for e in events] == [pricey.id]
+    assert [e.id for e, _ in events] == [pricey.id]
 
 
 async def test_list_filters_by_starts_after_and_starts_before(
@@ -240,7 +240,7 @@ async def test_list_filters_by_starts_after_and_starts_before(
         starts_before=base + timedelta(days=11),
     )
 
-    assert {e.id for e in events} == {early.id, late.id}
+    assert {e.id for e, _ in events} == {early.id, late.id}
 
 
 async def test_list_returns_empty_when_no_filters_match(

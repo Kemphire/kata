@@ -52,7 +52,10 @@ def get_auth_service(
 def get_event_service(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> EventService:
-    return EventService(event_repo=EventRepository(session))
+    return EventService(
+        event_repo=EventRepository(session),
+        booking_repo=BookingRepository(session),
+    )
 
 
 def get_booking_service(

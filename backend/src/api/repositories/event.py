@@ -3,10 +3,10 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.db.models import Event, EventCategory
+from api.db.models import Booking, BookingStatus, Event, EventCategory
 
 
 class EventRepoProtocol(Protocol):
@@ -37,7 +37,7 @@ class EventRepoProtocol(Protocol):
         max_price: float | None = None,
         starts_after: datetime | None = None,
         starts_before: datetime | None = None,
-    ) -> builtins.list[Event]: ...
+    ) -> builtins.list[tuple[Event, int]]: ...
 
     async def update(self, event: Event, **changes: Any) -> Event: ...
 
@@ -103,8 +103,8 @@ class EventRepository:
         max_price: float | None = None,
         starts_after: datetime | None = None,
         starts_before: datetime | None = None,
-    ) -> builtins.list[Event]:
-        conditions = [Event.deleted_at.is_(None)]
+    ) -> builtins.list[tuple[Event, int]]:
+        conditions: list[Any] = [Event.deleted_at.is_(None)]
         if name is not None:
             conditions.append(Event.name.ilike(f"%{name}%"))
         if venue is not None:
@@ -119,8 +119,20 @@ class EventRepository:
             conditions.append(Event.starts_at > starts_after)
         if starts_before is not None:
             conditions.append(Event.starts_at < starts_before)
-        stmt = select(Event).where(*conditions).order_by(Event.starts_at)
-        return list(await self._session.scalars(stmt))
+        stmt = (
+            select(Event, func.coalesce(func.sum(Booking.ticket_count), 0))
+            .outerjoin(
+                Booking,
+                (Booking.event_id == Event.id)
+                & (Booking.status == BookingStatus.CONFIRMED)
+                & (Booking.deleted_at.is_(None)),
+            )
+            .where(*conditions)
+            .group_by(Event.id)
+            .order_by(Event.starts_at)
+        )
+        rows = await self._session.execute(stmt)
+        return [(event, booked) for event, booked in rows]
 
     async def update(self, event: Event, **changes: Any) -> Event:
         for field, value in changes.items():

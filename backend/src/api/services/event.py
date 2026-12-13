@@ -13,14 +13,20 @@ from api.exceptions.event import (
     EventError,
     EventNotOwned,
 )
+from api.repositories.booking import BookingRepoProtocol
 from api.repositories.event import EventRepoProtocol
 
 UNIQUE_VIOLATION_SQLSTATE = "23505"
 
 
 class EventService:
-    def __init__(self, event_repo: EventRepoProtocol):
+    def __init__(
+        self,
+        event_repo: EventRepoProtocol,
+        booking_repo: BookingRepoProtocol,
+    ):
         self._event_repo = event_repo
+        self._booking_repo = booking_repo
 
     async def create_event(self, owner_id: UUID, data: EventCreate) -> Event:
         try:
@@ -28,11 +34,15 @@ class EventService:
         except IntegrityError as exc:
             raise self._map_integrity_error(exc) from exc
 
-    async def list_events(self) -> list[Event]:
+    async def list_events(self) -> list[tuple[Event, int]]:
         return await self._event_repo.list()
 
-    async def search_events(self, filters: EventFilters) -> list[Event]:
+    async def search_events(self, filters: EventFilters) -> list[tuple[Event, int]]:
         return await self._event_repo.list(**filters.model_dump(exclude_none=True))
+
+    async def seats_remaining(self, event: Event) -> int:
+        booked = await self._booking_repo.confirmed_ticket_count(event.id)
+        return max(event.capacity - booked, 0)
 
     async def update_event(
         self, event_id: UUID, owner_id: UUID, data: EventUpdate

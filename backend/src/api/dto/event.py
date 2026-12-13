@@ -69,3 +69,4 @@ class EventResponse(EventCreate):
 
     id: UUID
     starts_at: IsoDatetime
+    seats_remaining: int | None = None

@@ -7,7 +7,7 @@ from api.core.deps import (
     get_event_service,
     require_permission,
 )
-from api.db.models import User
+from api.db.models import Event, User
 from api.dto.event import (
     AddSeatsRequest,
     EventCreate,
@@ -27,6 +27,14 @@ from api.services.event import EventService
 router = APIRouter()
 
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+
+
+async def _event_response(
+    event_service: EventService, event: Event
+) -> EventResponse:
+    return EventResponse.model_validate(event).model_copy(
+        update={"seats_remaining": await event_service.seats_remaining(event)}
+    )
 
 
 @router.post(
@@ -50,13 +58,18 @@ async def create_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event violates a data constraint",
         ) from exc
-    return EventResponse.model_validate(event)
+    return await _event_response(event_service, event)
 
 
 @router.get("")
 async def list_events(event_service: EventServiceDep) -> list[EventResponse]:
     events = await event_service.list_events()
-    return [EventResponse.model_validate(event) for event in events]
+    return [
+        EventResponse.model_validate(event).model_copy(
+            update={"seats_remaining": max(event.capacity - booked, 0)}
+        )
+        for event, booked in events
+    ]
 
 
 @router.get("/search")
@@ -65,7 +78,12 @@ async def search_events(
     filters: Annotated[EventFilters, Query()]
 ) -> list[EventResponse]:
     events = await event_service.search_events(filters)
-    return [EventResponse.model_validate(event) for event in events]
+    return [
+        EventResponse.model_validate(event).model_copy(
+            update={"seats_remaining": max(event.capacity - booked, 0)}
+        )
+        for event, booked in events
+    ]
 
 
 @router.put("/{id}")
@@ -99,7 +117,7 @@ async def update_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event violates a data constraint",
         ) from exc
-    return EventResponse.model_validate(event)
+    return await _event_response(event_service, event)
 
 
 @router.delete(
@@ -151,4 +169,4 @@ async def add_seats_to_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event has already started",
         ) from exc
-    return EventResponse.model_validate(event)
+    return await _event_response(event_service, event)
