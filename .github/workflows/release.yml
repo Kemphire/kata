@@ -79,11 +79,7 @@ jobs:
       - name: Install Railway CLI
         run: npm i -g @railway/cli
 
-      # env.IMAGE is job-scoped; recompute for this job
-      - name: Resolve image name
-        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
-
-      - name: Deploy backend image to Railway
-        run: railway deploy --image ${{ env.IMAGE }}:${{ github.ref_name }} --service backend --link
+      - name: Redeploy kata on Railway
+        run: railway redeploy --service kata --yes
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
