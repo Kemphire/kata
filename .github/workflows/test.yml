@@ -23,5 +23,11 @@ jobs:
         working-directory: backend
 
       - name: Run tests
-        run: uv run pytest
+        run: uv run pytest --cov=src --cov-report=xml
         working-directory: backend
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: backend/coverage.xml
+          fail_ci_if_error: false

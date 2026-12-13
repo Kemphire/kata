@@ -1,0 +1,628 @@
+{
+  "info": {
+    "id": "ses_d962b839cffe0dhMP7Ib7NXEc0",
+    "projectID": "a9694fd0a1a0a8cec2875bd9238a0351313944d6",
+    "agent": "plan",
+    "model": {
+      "id": "glm-5.3-flash",
+      "providerID": "opencode-go",
+      "variant": "high"
+    },
+    "cost": 0,
+    "tokens": {
+      "input": 11919,
+      "output": 318,
+      "reasoning": 390,
+      "cache": {
+        "read": 39168,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1797071862962,
+      "updated": 1797071882976,
+      "busy": 1797071863230,
+      "idle": 1797071882992,
+      "viewed": 1797071882992
+    },
+    "title": "Commit staged code with co-author credit",
+    "location": {
+      "directory": "/home/hitmonlee/Projects/kata"
+    }
+  },
+  "messages": [
+    {
+      "id": "msg_269d47c70001EqmpvVNdeqvDFU",
+      "time": {
+        "created": 1797071863266
+      },
+      "text": "commit current staged changes\n\nsee older commit to see how you can add yourself as co-author\n\nand mention you contributions\n\nyou helped me repetetive code, after instructions from user\n\nonliner headline",
+      "files": [],
+      "agents": [],
+      "type": "user"
+    },
+    {
+      "id": "msg_269d47e18001fvbbKHrqQNliyj",
+      "time": {
+        "created": 1797071863340,
+        "firstToken": 1797071864994,
+        "streamed": 1797071866216,
+        "completed": 1797071866336
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "The user wants to commit currently staged changes. They mention looking at an older commit to see how to add a co-author, and to mention contributions with a one-line headline. Let me check git status, staged changes, and git log for co-author format.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071864997,
+            "completed": 1797071866187
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-bdb66273d8bba290",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git status && git diff --cached --stat"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "On branch main\nChanges to be committed:\n  (use \"git restore --staged <file>...\" to unstage)\n\tmodified:   backend/src/api/core/deps.py\n\tmodified:   backend/src/api/dto/event.py\n\tnew file:   backend/src/api/exceptions/event.py\n\tmodified:   backend/src/api/routes/event.py\n\tnew file:   backend/src/api/services/event.py\n\tmodified:   backend/tests/api/test_event_routes.py\n\n backend/src/api/core/deps.py           |   8 +++\n backend/src/api/dto/event.py           |  39 ++++++++++-\n backend/src/api/exceptions/event.py    |  18 +++++\n backend/src/api/routes/event.py        | 118 +++++++++++++++++++++++++--------\n backend/src/api/services/event.py      |  72 ++++++++++++++++++++\n backend/tests/api/test_event_routes.py |  18 +++--\n 6 files changed, 236 insertions(+), 37 deletions(-)\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071865804,
+            "ran": 1797071866198,
+            "completed": 1797071866307
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-a6b646143b21ea0c",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git log --format=fuller -20 | grep -B2 -A3 -i \"co-author\""
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "    - wrote code according to the test cases\n    \n    Co-authored-by: GLM-5.3-Flash <agent@z.ai>\n\ncommit b9a5d366cd1e70167dfa58e3936e1f9ed4805dfe\nAuthor:     Kartikey Shahi <kartikeyshahi@hotmail.com>\n--\n    - Suggested the overall code architecture and project structure\n    \n    Co-authored-by: GLM-5.3-Flash <agent@z.ai>\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071866108,
+            "ran": 1797071866210,
+            "completed": 1797071866297
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 4919,
+        "output": 50,
+        "reasoning": 52,
+        "cache": {
+          "read": 0,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d48a0e0018uz44cH1qjBgVk",
+      "time": {
+        "created": 1797071866401,
+        "firstToken": 1797071867401,
+        "streamed": 1797071867915,
+        "completed": 1797071867994
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Let me see the full older commit message to replicate the format.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071867405,
+            "completed": 1797071867903
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-95ae90bcfac494c3",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git log -3 --format=\"--- %h ---%n%B\" | head -60"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "--- f463e29 ---\ntest(event): add concerete implementation of event repo, now test cases are passing\n\n--- 35d908c ---\ntest(event): added failling testcases for event repo\n\n--- 2afdd8f ---\nfeat(db): make datetime columns timezone aware, squash event_code index into single migration\nfeat(test): add more test cases, failling now\n\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071867491,
+            "ran": 1797071867911,
+            "completed": 1797071867965
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 984,
+        "output": 29,
+        "reasoning": 13,
+        "cache": {
+          "read": 4352,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d49080001XfHMRAAoEfywTe",
+      "time": {
+        "created": 1797071868050,
+        "firstToken": 1797071869700,
+        "streamed": 1797071870654,
+        "completed": 1797071870734
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "The grep with `--format=fuller` showed a commit with co-author body. Let me find the commit containing \"Co-authored-by\" to see the exact body format.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071869704,
+            "completed": 1797071870639
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-bbc658c1230715cb",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git log --format=\"%h\" --grep=\"Co-authored-by\" | head -3"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "d4ee05e\na9694fd\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071870460,
+            "ran": 1797071870649,
+            "completed": 1797071870706
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 1111,
+        "output": 28,
+        "reasoning": 36,
+        "cache": {
+          "read": 4352,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d49b36001mpvends2rZhlZO",
+      "time": {
+        "created": 1797071870792,
+        "firstToken": 1797071871855,
+        "streamed": 1797071871990,
+        "completed": 1797071872062
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-8ee3e1440bab3854",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git log -1 --format=\"%B\" d4ee05e"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "feat(auth): wrote api test cases for auth routes, implemented it, fixed\ncases\n\nAgent Contributions\n\n- wrote code according to the test cases\n\nCo-authored-by: GLM-5.3-Flash <agent@z.ai>\n\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071871858,
+            "ran": 1797071871985,
+            "completed": 1797071872036
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 103,
+        "output": 24,
+        "reasoning": 0,
+        "cache": {
+          "read": 5440,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d4a073001qrsxlZZbzcUymO",
+      "time": {
+        "created": 1797071872135,
+        "firstToken": 1797071873246,
+        "streamed": 1797071873861,
+        "completed": 1797071873949
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Now let me look at the staged diff briefly to write an accurate contribution note. The user says: \"you helped me repetetive code, after instructions from user\" — the agent helped refactor repetitive code after user instructions. One-line headline for the message.\n\nLet me quickly view the diff to confirm.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071873251,
+            "completed": 1797071873847
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-adf6cbabeee33cb7",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git diff --cached | head -120"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "diff --git a/backend/src/api/core/deps.py b/backend/src/api/core/deps.py\nindex 176d87f..8f837db 100644\n--- a/backend/src/api/core/deps.py\n+++ b/backend/src/api/core/deps.py\n@@ -9,7 +9,9 @@ from api.core.config import Settings\n from api.dto.auth import TokenPayload\n from api.exceptions.auth import InvalidToken, TokenExpired\n from api.repositories.auth import AuthRepository\n+from api.repositories.event import EventRepository\n from api.services.auth import AuthService\n+from api.services.event import EventService\n \n bearer_scheme = HTTPBearer(auto_error=False)\n \n@@ -42,6 +44,12 @@ def get_auth_service(\n     )\n \n \n+def get_event_service(\n+    session: Annotated[AsyncSession, Depends(get_session)],\n+) -> EventService:\n+    return EventService(event_repo=EventRepository(session))\n+\n+\n async def require_auth(\n     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],\n     auth_service: Annotated[AuthService, Depends(get_auth_service)],\ndiff --git a/backend/src/api/dto/event.py b/backend/src/api/dto/event.py\nindex 677982c..95c3de2 100644\n--- a/backend/src/api/dto/event.py\n+++ b/backend/src/api/dto/event.py\n@@ -1,7 +1,7 @@\n-from datetime import datetime\n+from datetime import UTC, datetime\n from uuid import UUID\n \n-from pydantic import BaseModel, Field\n+from pydantic import BaseModel, ConfigDict, Field, field_validator\n \n from api.db.models import EventCategory\n \n@@ -15,6 +15,11 @@ class EventCreate(BaseModel):\n     starts_at: datetime\n     capacity: int = Field(gt=0)\n \n+    @field_validator(\"starts_at\", mode=\"after\")\n+    @classmethod\n+    def _default_naive_to_utc(cls, value: datetime) -> datetime:\n+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value\n+\n \n class EventUpdate(BaseModel):\n     event_code: int | None = None\n@@ -25,6 +30,36 @@ class EventUpdate(BaseModel):\n     starts_at: datetime | None = None\n     capacity: int | None = Field(default=None, gt=0)\n \n+    @field_validator(\"starts_at\", mode=\"after\")\n+    @classmethod\n+    def _default_naive_to_utc(cls, value: datetime | None) -> datetime | None:\n+        return (\n+            value.replace(tzinfo=UTC)\n+            if value is not None and value.tzinfo is None\n+            else value\n+        )\n+\n+\n+class EventFilters(BaseModel):\n+    name: str | None = Field(default=None, min_length=1, max_length=255)\n+    venue: str | None = Field(default=None, min_length=1, max_length=255)\n+    category: EventCategory | None = None\n+    min_price: float | None = Field(default=None, ge=0)\n+    max_price: float | None = Field(default=None, gt=0)\n+    starts_after: datetime | None = None\n+    starts_before: datetime | None = None\n+\n+    @field_validator(\"starts_after\", \"starts_before\", mode=\"after\")\n+    @classmethod\n+    def _default_naive_to_utc(cls, value: datetime | None) -> datetime | None:\n+        return (\n+            value.replace(tzinfo=UTC)\n+            if value is not None and value.tzinfo is None\n+            else value\n+        )\n+\n \n class EventResponse(EventCreate):\n+    model_config = ConfigDict(from_attributes=True)\n+\n     id: UUID\ndiff --git a/backend/src/api/exceptions/event.py b/backend/src/api/exceptions/event.py\nnew file mode 100644\nindex 0000000..ac2453d\n--- /dev/null\n+++ b/backend/src/api/exceptions/event.py\n@@ -0,0 +1,18 @@\n+class EventError(Exception):\n+    \"\"\"Base exception for event domain failures.\"\"\"\n+\n+\n+class EventDoesNotExist(EventError):\n+    \"\"\"Raised when no active event matches the given id.\"\"\"\n+\n+\n+class EventNotOwned(EventError):\n+    \"\"\"Raised when the acting user does not own the event.\"\"\"\n+\n+\n+class DuplicateEventCode(EventError):\n+    \"\"\"Raised when an active event with the given event_code already exists.\"\"\"\n+\n+\n+class EventConstraintViolation(EventError):\n+    \"\"\"Raised when the event violates a database check constraint.\"\"\"\ndiff --git a/backend/src/api/routes/event.py b/backend/src/api/routes/event.py\nindex a2a2c5b..478026b 100644\n--- a/backend/src/api/routes/event.py\n+++ b/backend/src/api/routes/event.py\n@@ -1,42 +1,56 @@\n-from datetime import UTC, datetime\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071873788,
+            "ran": 1797071873856,
+            "completed": 1797071873917
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 179,
+        "output": 18,
+        "reasoning": 61,
+        "cache": {
+          "read": 5440,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d4a7c4001dTngzBoMnCBQk1",
+      "time": {
+        "created": 1797071874005,
+        "firstToken": 1797071875183,
+        "streamed": 1797071876764,
+        "completed": 1797071876841
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Now commit with co-author trailer following the older format. Headline: one-liner. Type: feat(event) likely. Something like:\n\n`feat(event): add event service layer, validation, filters and error handling for event routes`\n\nContributions: \"- refactored repetitive code into shared helpers after user instructions\" (the user said \"you helped me repetetive code, after instructions from user\" — likely the agent helped refactor repetitive code after user instructions). Let me check the rest of the diff quickly to see if there's repetition being reduced, e.g., the naive-to-utc validator appears 3 times... hmm. Let me check the routes diff.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071875187,
+            "completed": 1797071876751
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-b16c8a5304f71d09",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git diff --cached backend/src/api/routes/event.py backend/src/api/services/event.py | head -180"
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "diff --git a/backend/src/api/routes/event.py b/backend/src/api/routes/event.py\nindex a2a2c5b..478026b 100644\n--- a/backend/src/api/routes/event.py\n+++ b/backend/src/api/routes/event.py\n@@ -1,42 +1,56 @@\n-from datetime import UTC, datetime\n-from uuid import UUID, uuid4\n+from datetime import datetime\n+from typing import Annotated\n+from uuid import UUID\n \n-from fastapi import APIRouter, status\n+from fastapi import APIRouter, Depends, HTTPException, status\n \n-from api.core.deps import CurrentUser\n+from api.core.deps import CurrentUser, get_event_service\n from api.db.models import EventCategory\n-from api.dto.event import EventCreate, EventResponse, EventUpdate\n+from api.dto.event import EventCreate, EventFilters, EventResponse, EventUpdate\n+from api.exceptions.event import (\n+    DuplicateEventCode,\n+    EventConstraintViolation,\n+    EventDoesNotExist,\n+    EventNotOwned,\n+)\n+from api.services.event import EventService\n \n router = APIRouter()\n \n-SKELETON_EVENT = {\n-    \"event_code\": 1,\n-    \"name\": \"Skeleton Event\",\n-    \"category\": EventCategory.CONFERENCE,\n-    \"ticket_price\": 10.0,\n-    \"venue\": \"TBD\",\n-    \"starts_at\": datetime.now(UTC),\n-    \"capacity\": 1,\n-}\n+EventServiceDep = Annotated[EventService, Depends(get_event_service)]\n \n \n @router.post(\n     \"\",\n     status_code=status.HTTP_201_CREATED,\n )\n-async def create_event(request: EventCreate, user: CurrentUser) -> EventResponse:\n-    # TODO: persist event owned by user.sub\n-    return EventResponse(id=uuid4(), **request.model_dump())\n+async def create_event(\n+    request: EventCreate, user: CurrentUser, event_service: EventServiceDep\n+) -> EventResponse:\n+    try:\n+        event = await event_service.create_event(owner_id=user.sub, data=request)\n+    except DuplicateEventCode as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_409_CONFLICT,\n+            detail=\"Event code already exists\",\n+        ) from exc\n+    except EventConstraintViolation as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_409_CONFLICT,\n+            detail=\"Event violates a data constraint\",\n+        ) from exc\n+    return EventResponse.model_validate(event)\n \n \n @router.get(\"\")\n-async def list_events() -> list[EventResponse]:\n-    # TODO: query upcoming events\n-    return []\n+async def list_events(event_service: EventServiceDep) -> list[EventResponse]:\n+    events = await event_service.list_events()\n+    return [EventResponse.model_validate(event) for event in events]\n \n \n @router.get(\"/search\")\n async def search_events(\n+    event_service: EventServiceDep,\n     name: str | None = None,\n     venue: str | None = None,\n     category: EventCategory | None = None,\n@@ -45,23 +59,69 @@ async def search_events(\n     starts_after: datetime | None = None,\n     starts_before: datetime | None = None,\n ) -> list[EventResponse]:\n-    # TODO: filter events by the given params\n-    return []\n+    filters = EventFilters(\n+        name=name,\n+        venue=venue,\n+        category=category,\n+        min_price=min_price,\n+        max_price=max_price,\n+        starts_after=starts_after,\n+        starts_before=starts_before,\n+    )\n+    events = await event_service.search_events(filters)\n+    return [EventResponse.model_validate(event) for event in events]\n \n \n @router.put(\"/{event_id}\")\n async def update_event(\n-    event_id: UUID, request: EventUpdate, user: CurrentUser\n+    event_id: UUID,\n+    request: EventUpdate,\n+    user: CurrentUser,\n+    event_service: EventServiceDep,\n ) -> EventResponse:\n-    # TODO: persist updates; skeleton merges changes onto a canned event\n-    changes = request.model_dump(exclude_none=True)\n-    return EventResponse(id=event_id, **{**SKELETON_EVENT, **changes})\n+    try:\n+        event = await event_service.update_event(\n+            event_id=event_id, owner_id=user.sub, data=request\n+        )\n+    except EventDoesNotExist as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_404_NOT_FOUND,\n+            detail=\"Event not found\",\n+        ) from exc\n+    except EventNotOwned as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_403_FORBIDDEN,\n+            detail=\"Not the event owner\",\n+        ) from exc\n+    except DuplicateEventCode as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_409_CONFLICT,\n+            detail=\"Event code already exists\",\n+        ) from exc\n+    except EventConstraintViolation as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_409_CONFLICT,\n+            detail=\"Event violates a data constraint\",\n+        ) from exc\n+    return EventResponse.model_validate(event)\n \n \n @router.delete(\n     \"/{event_id}\",\n     status_code=status.HTTP_204_NO_CONTENT,\n )\n-async def delete_event(event_id: UUID, user: CurrentUser) -> None:\n-    # TODO: delete event\n-    return None\n+async def delete_event(\n+    event_id: UUID, user: CurrentUser, event_service: EventServiceDep\n+) -> None:\n+    try:\n+        await event_service.delete_event(event_id=event_id, owner_id=user.sub)\n+    except EventDoesNotExist as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_404_NOT_FOUND,\n+            detail=\"Event not found\",\n+        ) from exc\n+    except EventNotOwned as exc:\n+        raise HTTPException(\n+            status_code=status.HTTP_403_FORBIDDEN,\n+            detail=\"Not the event owner\",\n+        ) from exc\ndiff --git a/backend/src/api/services/event.py b/backend/src/api/services/event.py\nnew file mode 100644\nindex 0000000..45cfa76\n--- /dev/null\n+++ b/backend/src/api/services/event.py\n@@ -0,0 +1,72 @@\n+from uuid import UUID\n+\n+from sqlalchemy.exc import IntegrityError\n+\n+from api.db.models import Events\n+from api.dto.event import EventCreate, EventFilters, EventUpdate\n+from api.exceptions.event import (\n+    DuplicateEventCode,\n+    EventConstraintViolation,\n+    EventDoesNotExist,\n+    EventError,\n+    EventNotOwned,\n+)\n+from api.repositories.event import EventRepoProtocol\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071876616,
+            "ran": 1797071876759,
+            "completed": 1797071876817
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 1312,
+        "output": 30,
+        "reasoning": 134,
+        "cache": {
+          "read": 5440,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d4b315001Y95rKZl3LXnC4f",
+      "time": {
+        "created": 1797071876905,
+        "firstToken": 1797071878695,
+        "streamed": 1797071880248,
+        "completed": 1797071880337
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "I have enough context. Commit message following the older format:\n\nHeadline (one-liner): `feat(event): implement event service layer and wire routes to it`\n\nAgent Contributions:\n- refactored repetitive code after user instructions\n\nWait — the user says \"you helped me repetetive code, after instructions from user\" — the agent helped with repetitive code after the user instructed. So contribution: \"helped reduce repetitive code after user instructions\". Let me commit.",
+          "native": {
+            "reasoningField": "reasoning_content"
+          },
+          "time": {
+            "created": 1797071878698,
+            "completed": 1797071880236
+          }
+        },
+        {
+          "type": "tool",
+          "id": "chatcmpl-tool-8d1ca4e02204fbf1",
+          "name": "shell",
+          "executed": false,
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git commit -m \"feat(event): implement event service layer, validation and wire routes to it\n\nAgent Contributions\n\n- helped reduce repetitive code after user instructions\n\nCo-authored-by: GLM-5.3-Flash <agent@z.ai>\""
+            },
+            "content": [
+              {
+                "type": "text",
+                "text": "[main e44ad38] feat(event): implement event service layer, validation and wire routes to it\n 6 files changed, 236 insertions(+), 37 deletions(-)\n create mode 100644 backend/src/api/exceptions/event.py\n create mode 100644 backend/src/api/services/event.py\n"
+              }
+            ],
+            "metadata": {
+              "status": "completed",
+              "truncated": false,
+              "exit": 0
+            }
+          },
+          "time": {
+            "created": 1797071879610,
+            "ran": 1797071880244,
+            "completed": 1797071880309
+          }
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "tool-calls",
+      "rawFinish": "tool_calls",
+      "cost": 0,
+      "tokens": {
+        "input": 1849,
+        "output": 60,
+        "reasoning": 94,
+        "cache": {
+          "read": 6528,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d4c0b50013sSCcfPvIIaTxE",
+      "time": {
+        "created": 1797071880393,
+        "firstToken": 1797071882502,
+        "streamed": 1797071882954,
+        "completed": 1797071882976
+      },
+      "type": "assistant",
+      "agent": "plan",
+      "model": {
+        "id": "glm-5.3-flash",
+        "providerID": "opencode-go",
+        "variant": "high"
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "Committed as `e44ad38`, following the same format as your older commits:\n\n```\nfeat(event): implement event service layer, validation and wire routes to it\n\nAgent Contributions\n\n- helped reduce repetitive code after user instructions\n\nCo-authored-by: GLM-5.3-Flash <agent@z.ai>\n```"
+        }
+      ],
+      "snapshot": {
+        "start": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "end": "0207af4d9c5da130ae31e8c663102a6336eb2268",
+        "files": []
+      },
+      "finish": "stop",
+      "rawFinish": "stop",
+      "cost": 0,
+      "tokens": {
+        "input": 986,
+        "output": 68,
+        "reasoning": 0,
+        "cache": {
+          "read": 7616,
+          "write": 0
+        }
+      }
+    },
+    {
+      "id": "msg_269d4caf0001WQui82ArTsv8Jf",
+      "time": {
+        "created": 1797071882992
+      },
+      "type": "idle",
+      "outcome": "succeeded"
+    }
+  ]
+}
