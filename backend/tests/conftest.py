@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncGenerator
 
 import pytest
@@ -16,6 +17,8 @@ from api.main import create_app
 async def engine() -> AsyncGenerator[AsyncEngine]:
     with PostgresContainer("postgres:19-alpine") as postgres:
         psql_url = postgres.get_connection_url(driver="asyncpg")
+        os.environ["DB_URL"] = psql_url
+
         settings = Settings(db_url=psql_url, debug=False)
         engine = build_engine(settings)
 

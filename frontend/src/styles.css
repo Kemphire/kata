@@ -1,17 +1,184 @@
-
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
+/*
+ * Kata — event ticket booking.
+ * World: deep violet shell around a lavender-tinted light workspace,
+ * one violet accent family, white cards on hairline violet borders.
+ */
+
+@theme {
+	/* Shell (dark violet rail / gate) */
+	--color-shell-950: oklch(0.21 0.045 295);
+	--color-shell-900: oklch(0.25 0.055 296);
+	--color-shell-800: oklch(0.31 0.065 296);
+	--color-shell-700: oklch(0.38 0.075 296);
+	--color-shell-600: oklch(0.46 0.09 296);
+	--color-shell-300: oklch(0.72 0.05 299);
+	--color-shell-200: oklch(0.8 0.04 300);
+	--color-shell-100: oklch(0.88 0.028 300);
+
+	/* Workspace (lavender-tinted light) */
+	--color-canvas: oklch(0.968 0.013 300);
+	--color-canvas-deep: oklch(0.945 0.022 300);
+	--color-card: #ffffff;
+	--color-line: oklch(0.905 0.026 300);
+	--color-line-strong: oklch(0.855 0.035 300);
+
+	/* The violet accent family (single hue ~295) */
+	--color-accent-50: oklch(0.958 0.02 300);
+	--color-accent-100: oklch(0.93 0.038 300);
+	--color-accent-200: oklch(0.88 0.055 299);
+	--color-accent-300: oklch(0.8 0.085 298);
+	--color-accent-400: oklch(0.7 0.135 297);
+	--color-accent-500: oklch(0.58 0.175 296);
+	--color-accent-600: oklch(0.5 0.19 295);
+	--color-accent-700: oklch(0.43 0.17 295);
+	--color-accent-800: oklch(0.36 0.135 295);
+	--color-accent-900: oklch(0.29 0.1 295);
+
+	/* Ink on light surfaces, tinted from the same hue */
+	--color-ink: oklch(0.27 0.035 295);
+	--color-ink-soft: oklch(0.4 0.035 295);
+	--color-ink-mute: oklch(0.5 0.03 295);
+	--color-ink-faint: oklch(0.66 0.025 295);
+
+	/* Semantic state (restrained, meaning-carrying only) */
+	--color-danger-600: oklch(0.52 0.17 22);
+	--color-danger-700: oklch(0.44 0.15 22);
+	--color-danger-100: oklch(0.94 0.03 22);
+
+	--font-sans:
+		ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+		Arial, sans-serif;
+
+	--radius-card: 0.75rem;
+	--radius-control: 0.5rem;
+
+	--shadow-card: 0 1px 2px oklch(0.27 0.035 295 / 0.06), 0 4px 16px oklch(0.27 0.035 295 / 0.05);
+	--shadow-pop: 0 2px 4px oklch(0.21 0.045 295 / 0.1), 0 12px 40px oklch(0.21 0.045 295 / 0.18);
+
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-html,
-body,
-#app {
-  min-height: 100%;
+@layer base {
+	* {
+		box-sizing: border-box;
+	}
+
+	html,
+	body,
+	#app {
+		min-height: 100%;
+	}
+
+	body {
+		margin: 0;
+		background: var(--color-canvas);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+	}
+
+	::selection {
+		background: var(--color-accent-200);
+		color: var(--color-accent-900);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent-500);
+		outline-offset: 2px;
+	}
+
+	.on-shell :focus-visible {
+		outline-color: var(--color-shell-200);
+	}
+
+	input,
+	button,
+	select {
+		font: inherit;
+		color: inherit;
+	}
+
+	/* Scrollbars drawn from the world's palette, not browser defaults. */
+	* {
+		scrollbar-width: thin;
+		scrollbar-color: var(--color-accent-300) transparent;
+	}
 }
 
-body {
-  margin: 0;
+/* Tabular figures wherever numbers line up. */
+.tnum {
+	font-variant-numeric: tabular-nums;
 }
 
+/* Small uppercase label voice used across the app (table heads, meta). */
+.label-voice {
+	font-size: 0.6875rem;
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+/* The one authored moment: workspace content rises into place. */
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.rise-in {
+	animation: rise-in 0.42s var(--ease-out-expo) both;
+}
+
+@keyframes dialog-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.985);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+.dialog-in {
+	animation: dialog-in 0.22s var(--ease-out-expo) both;
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.fade-in {
+	animation: fade-in 0.18s ease-out both;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.spin {
+	animation: spin 0.7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rise-in,
+	.dialog-in,
+	.fade-in {
+		animation: none;
+	}
+}

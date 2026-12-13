@@ -40,6 +40,7 @@ class TokenPayload(BaseModel):
     sub: UUID
     name: str
     email: EmailStr
+    roles: list[str] = Field(default=[])
     iat: int
     exp: int
 

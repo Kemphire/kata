@@ -12,6 +12,8 @@ from api.db.models import Permission, RefreshToken, Role, RolePermission, User, 
 class AuthRepoProtocol(Protocol):
     async def get_by_email(self, email: str) -> User | None: ...
 
+    async def get_role_names(self, user_id: UUID) -> list[str]: ...
+
     async def create(self, name: str, email: str, password_hash: str) -> User: ...
 
     async def create_refresh_token(
@@ -40,6 +42,14 @@ class AuthRepository:
     async def get_by_email(self, email: str) -> User | None:
         stmt = select(User).where(User.email == email)
         return await self._session.scalar(stmt)
+
+    async def get_role_names(self, user_id: UUID) -> list[str]:
+        stmt = (
+            select(Role.name)
+            .join(UserRole, UserRole.role_id == Role.id)
+            .where(UserRole.user_id == user_id)
+        )
+        return list(await self._session.scalars(stmt))
 
     async def create(self, name: str, email: str, password_hash: str) -> User:
         user = User(name=name, email=email, password_hash=password_hash)

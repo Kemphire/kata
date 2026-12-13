@@ -1,0 +1,16 @@
+# keep secrets out of the build context
+.env.local
+
+# caches and virtualenvs
+.venv
+.pytest_cache
+.ruff_cache
+**/__pycache__
+
+# local-only files
+.agents
+test.http
+
+# not needed in the image (runtime installs api as a wheel; no migrations/tests)
+migrations
+tests

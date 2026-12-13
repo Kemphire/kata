@@ -55,7 +55,7 @@ class AuthService:
             password_hash=self._hash_password(password),
         )
         await self._assign_default_role(user)
-        access_token = self._create_access_token(user)
+        access_token = await self._create_access_token(user)
         refresh_token = await self._create_refresh_token(user)
         return user, access_token, refresh_token
 
@@ -74,7 +74,7 @@ class AuthService:
         user = await self._auth_repo.get_by_email(email)
         if user is None or not self._verify_password(password, user.password_hash):
             raise UserDoesNotExist(email)
-        access_token = self._create_access_token(user)
+        access_token = await self._create_access_token(user)
         refresh_token = await self._create_refresh_token(user)
         return access_token, refresh_token
 
@@ -89,7 +89,7 @@ class AuthService:
             for refresh_token in user.refresh_tokens
         ):
             raise InvalidRefreshToken
-        return self._create_access_token(user)
+        return await self._create_access_token(user)
 
     def verify_token(self, token: str) -> TokenPayload:
         try:
@@ -145,14 +145,16 @@ class AuthService:
     def _verify_password(self, password: str, password_hash: str) -> bool:
         return password_hasher.verify(password, password_hash)
 
-    def _create_access_token(self, user: User) -> str:
+    async def _create_access_token(self, user: User) -> str:
         issued_at = datetime.now(UTC)
         expires_at = issued_at + timedelta(minutes=self._access_token_expire_minutes)
+        role_names = await self._auth_repo.get_role_names(user.id)
         return jwt.encode(
             payload={
                 "sub": str(user.id),
                 "name": user.name,
                 "email": user.email,
+                "roles": role_names,
                 "iat": int(issued_at.timestamp()),
                 "exp": int(expires_at.timestamp()),
             },

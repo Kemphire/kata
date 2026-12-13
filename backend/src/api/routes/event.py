@@ -1,14 +1,13 @@
-from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from api.core.deps import (
     get_event_service,
     require_permission,
 )
-from api.db.models import EventCategory, User
+from api.db.models import User
 from api.dto.event import (
     AddSeatsRequest,
     EventCreate,
