@@ -10,7 +10,10 @@ from api.core.config import Settings
 
 def build_engine(settings: Settings) -> AsyncEngine:
     return create_async_engine(
-        url=str(settings.db_url), echo=settings.debug, pool_size=settings.db_pool_size
+        url=str(settings.db_url),
+        echo=settings.debug,
+        pool_size=settings.db_pool_size,
+        connect_args={"timeout": 120},
     )
 
 

@@ -48,8 +48,22 @@ This porject is built in accordance with the requirements mentioned in assestmen
   - `npm run dev` from `frontend/` directory
 - you will have your frontend up and running at `localhost:3000`
 
-## Architecture
+## Testing
 
+### ON Real Site
+
+Use the below credentials to login as `Admin User` to create new events
+
+Email -> admin@email.com
+Password -> 12345678
+
+### Local
+
+You simple use backend/test.http file, it contains detailed request/response payload and headers along with route and placeholders variables to get you started for api testing
+
+You can also use that file in Postman or install a rest api client extension in your vscode to use it directly from vscode
+
+## Architecture
 
 ### Access Control
 
