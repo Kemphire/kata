@@ -122,9 +122,54 @@ async def test_book_returns_enriched_booking(
     assert body["event"]["venue"] == "Mumbai Dome"
     assert body["event"]["starts_at"] == starts_at.isoformat()
     assert body["event"]["ticket_price"] == 50.0
+    # The nested event must carry its remaining seats (100 − 3).
+    assert body["event"]["seats_remaining"] == 97
 
     assert body["booked_by"]["id"] == str(user_id)
     assert body["booked_by"]["name"]
+
+
+async def test_list_bookings_fills_remaining_seats(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    _headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), capacity=50
+    )
+    other_headers, _ = await register_user(async_client)
+    booked = await async_client.post(
+        f"/events/{event.id}/book", json={"tickets": 5}, headers=other_headers
+    )
+    assert booked.status_code == 201
+
+    response = await async_client.get("/bookings/me", headers=other_headers)
+
+    assert response.status_code == 200
+    (booking,) = response.json()
+    assert booking["event"]["id"] == str(event.id)
+    assert booking["event"]["seats_remaining"] == 45
+
+
+async def test_cancel_booking_fills_remaining_seats(
+    async_client: AsyncClient, session: AsyncSession
+) -> None:
+    headers, user_id = await register_user(async_client)
+    event = await seed_event(
+        session, user_id, event_code=next(_event_code_counter), capacity=50
+    )
+    booked = await async_client.post(
+        f"/events/{event.id}/book", json={"tickets": 5}, headers=headers
+    )
+    assert booked.status_code == 201
+    booking_id = booked.json()["id"]
+
+    response = await async_client.post(f"/bookings/{booking_id}/cancel", headers=headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "cancelled"
+    # Cancelled seats go back on sale.
+    assert body["event"]["seats_remaining"] == 50
 
 
 async def test_cancel_booking_after_event_starts_returns_error(

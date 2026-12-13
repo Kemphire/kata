@@ -29,9 +29,10 @@ router = APIRouter()
 EventServiceDep = Annotated[EventService, Depends(get_event_service)]
 
 
-async def _event_response(
+async def fill_remaining_seats(
     event_service: EventService, event: Event
 ) -> EventResponse:
+    """EventResponse with remaining seats = capacity − confirmed tickets."""
     return EventResponse.model_validate(event).model_copy(
         update={"seats_remaining": await event_service.seats_remaining(event)}
     )
@@ -58,7 +59,7 @@ async def create_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event violates a data constraint",
         ) from exc
-    return await _event_response(event_service, event)
+    return await fill_remaining_seats(event_service, event)
 
 
 @router.get("")
@@ -117,7 +118,7 @@ async def update_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event violates a data constraint",
         ) from exc
-    return await _event_response(event_service, event)
+    return await fill_remaining_seats(event_service, event)
 
 
 @router.delete(
@@ -169,4 +170,4 @@ async def add_seats_to_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event has already started",
         ) from exc
-    return await _event_response(event_service, event)
+    return await fill_remaining_seats(event_service, event)

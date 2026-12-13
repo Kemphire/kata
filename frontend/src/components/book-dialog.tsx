@@ -1,78 +1,49 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckIcon } from "#/components/icons";
-import {
-	Button,
-	Dialog,
-	DialogHeader,
-	Spinner,
-	Stepper,
-} from "#/components/ui";
-import { bookEvent } from "#/lib/bookings";
+import { Button } from "#/components/ui/button";
+import { Dialog, DialogHeader } from "#/components/ui/dialog";
+import { Spinner } from "#/components/ui/feedback";
+import { Stepper } from "#/components/ui/misc";
 import { formatEventTime, formatLongDate, formatPrice } from "#/lib/format";
-import type { Booking, Event } from "#/lib/types";
+import { useBookEvent } from "#/lib/queries";
+import type { Event } from "#/lib/schemas";
 
-const MAX_TICKETS = 10;
-
-type Phase = "form" | "success";
-
+/**
+ * Ticket-booking flow. The mutation owns submitting/error/result; the
+ * success phase derives from `bookMutation.isSuccess`, and the only local
+ * state is the stepper value — a pure UI concern. Mounted only while open,
+ * so every open starts a fresh flow.
+ */
 export function BookDialog({
 	event,
-	open,
 	onClose,
 }: {
-	event: Event | null;
-	open: boolean;
+	event: Event;
 	onClose: () => void;
 }) {
+	const bookMutation = useBookEvent();
 	const [quantity, setQuantity] = useState(1);
-	const [phase, setPhase] = useState<Phase>("form");
-	const [booking, setBooking] = useState<Booking | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [submitting, setSubmitting] = useState(false);
 
-	// Reset the flow whenever the dialog opens for an event.
-	useEffect(() => {
-		if (open) {
-			setQuantity(1);
-			setPhase("form");
-			setBooking(null);
-			setError(null);
-			setSubmitting(false);
-		}
-	}, [open]);
-
-	if (!event) return null;
-
-	const cap = Math.min(MAX_TICKETS, event.capacity);
+	// The stepper caps at the seats actually left; when the API doesn't
+	// report availability (null), booking is blocked and the backend stays
+	// the enforcer — its error surfaces here if a race gets there first.
+	const cap = Math.max(0, event.seats_remaining ?? 0);
 	const total = event.ticket_price * quantity;
+	const booking = bookMutation.data;
 
-	const submit = async () => {
-		setSubmitting(true);
-		setError(null);
-		try {
-			const result = await bookEvent(event.id, quantity);
-			setBooking(result);
-			setPhase("success");
-		} catch (cause) {
-			setError(
-				cause instanceof Error
-					? cause.message
-					: "Booking failed. Please try again.",
-			);
-		} finally {
-			setSubmitting(false);
-		}
+	const submit = () => {
+		bookMutation.mutate({ eventId: event.id, tickets: quantity });
 	};
 
 	return (
 		<Dialog
-			open={open}
+			open
 			onClose={onClose}
 			labelledBy="book-dialog-title"
 			width="max-w-sm"
 		>
-			{phase === "form" ? (
+			{!booking ? (
 				<>
 					<DialogHeader
 						id="book-dialog-title"
@@ -82,8 +53,8 @@ export function BookDialog({
 					<div className="flex flex-col gap-5 px-6 py-5">
 						<div className="flex items-center justify-between gap-4">
 							<div>
-								<p className="text-[13px] font-medium text-ink-soft">Tickets</p>
-								<p className="text-xs text-ink-faint">
+								<p className="text-[13px] font-medium">Tickets</p>
+								<p className="text-xs text-muted-foreground">
 									{formatPrice(event.ticket_price)} each
 								</p>
 							</div>
@@ -92,57 +63,55 @@ export function BookDialog({
 								value={quantity}
 								min={1}
 								max={cap}
-								disabled={submitting}
+								disabled={bookMutation.isPending}
 								onChange={setQuantity}
 							/>
 						</div>
-						<div className="flex items-center justify-between border-t border-line pt-4">
-							<span className="text-[13px] font-medium text-ink-soft">
-								Total
-							</span>
-							<span className="tnum text-lg font-semibold text-ink">
+						<div className="flex items-center justify-between border-t-2 border-border pt-4">
+							<span className="text-[13px] font-medium">Total</span>
+							<span className="tnum text-lg font-heading">
 								{formatPrice(total)}
 							</span>
 						</div>
-						{error ? (
-							<p className="text-sm text-danger-700" role="alert">
-								{error}
+						{bookMutation.error ? (
+							<p className="text-sm text-danger-foreground" role="alert">
+								{bookMutation.error.message}
 							</p>
 						) : null}
-						<Button onClick={submit} disabled={submitting}>
-							{submitting ? <Spinner /> : null}
-							{submitting
+						<Button
+							onClick={submit}
+							disabled={bookMutation.isPending || cap <= 0}
+						>
+							{bookMutation.isPending ? <Spinner /> : null}
+							{bookMutation.isPending
 								? "Booking…"
 								: `Book ${quantity} ${quantity === 1 ? "ticket" : "tickets"}`}
 						</Button>
 					</div>
 				</>
 			) : (
-				<div className="flex flex-col items-center gap-4 px-6 py-8 text-center">
-					<span className="flex size-11 items-center justify-center rounded-full bg-accent-100 text-accent-700">
+				<div className="flex flex-col items-center gap-4 px-6 py-9 text-center">
+					<span className="flex size-12 items-center justify-center rounded-base border-2 border-border bg-main text-main-foreground shadow-shadow">
 						<CheckIcon className="size-5" />
 					</span>
 					<div>
-						<h2
-							id="book-dialog-title"
-							className="text-base font-semibold text-ink"
-						>
+						<h2 id="book-dialog-title" className="text-2xl font-heading">
 							You're booked
 						</h2>
-						<p className="tnum mt-1 text-sm text-ink-mute">
-							{booking?.tickets} {booking?.tickets === 1 ? "ticket" : "tickets"}{" "}
-							· {booking ? formatPrice(booking.total_price) : ""} · {event.name}
+						<p className="tnum mt-1 text-sm text-muted-foreground">
+							{booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"} ·{" "}
+							{formatPrice(booking.total_price)} · {event.name}
 						</p>
 					</div>
 					<div className="flex w-full flex-col gap-2">
 						<Link
 							to="/bookings"
 							onClick={onClose}
-							className="inline-flex h-10 w-full items-center justify-center rounded-[var(--radius-control)] bg-accent-600 text-sm font-medium text-white transition-colors hover:bg-accent-700"
+							className="inline-flex h-10 w-full items-center justify-center rounded-base border-2 border-border bg-main px-4 text-sm font-medium text-main-foreground shadow-shadow transition-all hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 						>
 							View my bookings
 						</Link>
-						<Button variant="ghost" onClick={onClose}>
+						<Button variant="secondary" onClick={onClose}>
 							Done
 						</Button>
 					</div>

@@ -1,19 +1,21 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AppShell } from "#/components/app-shell";
 import { EventRow } from "#/components/event-row";
 import { SearchIcon } from "#/components/icons";
-import {
-	Button,
-	EmptyState,
-	ErrorPanel,
-	Select,
-	TextInput,
-} from "#/components/ui";
+import { Button } from "#/components/ui/button";
+import { EmptyState, ErrorPanel } from "#/components/ui/feedback";
+import { Select, TextInput } from "#/components/ui/input";
+import { Skeleton } from "#/components/ui/misc";
 import { getSessionSnapshot } from "#/lib/auth";
-import { searchEvents } from "#/lib/events";
 import { formatMonthYear } from "#/lib/format";
-import { EVENT_CATEGORIES, type Event, type EventCategory } from "#/lib/types";
+import { useEventsSearch } from "#/lib/queries";
+import {
+	EVENT_CATEGORIES,
+	type Event,
+	type EventCategory,
+} from "#/lib/schemas";
+import { useDebouncedValue } from "#/lib/use-debounced-value";
 
 export const Route = createFileRoute("/")({
 	beforeLoad: ({ location }) => {
@@ -37,58 +39,36 @@ const CATEGORY_OPTIONS: Array<
 	})),
 ];
 
+/**
+ * Dashboard: filter state is UI state, results are query state — the
+ * component only wires them together and renders.
+ */
 function Dashboard() {
 	const [nameInput, setNameInput] = useState("");
-	const [name, setName] = useState("");
 	const [category, setCategory] = useState<"" | EventCategory>("");
 	const [minPrice, setMinPrice] = useState("");
 	const [maxPrice, setMaxPrice] = useState("");
 
-	const [events, setEvents] = useState<Event[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [loading, setLoading] = useState(true);
-
 	// Debounce the free-text search so typing doesn't fire a request per key.
-	useEffect(() => {
-		const timer = setTimeout(() => setName(nameInput.trim()), 250);
-		return () => clearTimeout(timer);
-	}, [nameInput]);
+	const name = useDebouncedValue(nameInput.trim(), 250);
 
-	const load = useCallback(
-		async (signal?: AbortSignal) => {
-			setLoading(true);
-			try {
-				const data = await searchEvents(
-					{ name, category, minPrice, maxPrice, upcomingOnly: true },
-					signal,
-				);
-				setEvents(data);
-				setError(null);
-			} catch (cause) {
-				if (signal?.aborted) return;
-				setError(
-					cause instanceof Error
-						? cause.message
-						: "Couldn't load events. Please try again.",
-				);
-			} finally {
-				if (!signal?.aborted) setLoading(false);
-			}
-		},
-		[name, category, minPrice, maxPrice],
-	);
+	const {
+		data: events,
+		isPending,
+		error,
+		refetch,
+	} = useEventsSearch({
+		name,
+		category,
+		minPrice,
+		maxPrice,
+		upcomingOnly: true,
+	});
 
-	useEffect(() => {
-		const controller = new AbortController();
-		load(controller.signal);
-		return () => controller.abort();
-	}, [load]);
-
-	const filtersActive = Boolean(name || category || minPrice || maxPrice);
+	const filtersActive = Boolean(nameInput || category || minPrice || maxPrice);
 
 	const clearFilters = () => {
 		setNameInput("");
-		setName("");
 		setCategory("");
 		setMinPrice("");
 		setMaxPrice("");
@@ -108,17 +88,15 @@ function Dashboard() {
 	return (
 		<AppShell>
 			<header className="rise-in flex flex-wrap items-baseline justify-between gap-2">
-				<h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
-					Upcoming events
-				</h1>
-				<p className="tnum text-sm text-ink-mute">
-					{loading ? "Loading…" : `${events?.length ?? 0} upcoming`}
+				<h1 className="text-2xl">Upcoming events</h1>
+				<p className="tnum text-sm text-muted-foreground">
+					{isPending ? "Loading…" : `${events?.length ?? 0} upcoming`}
 				</p>
 			</header>
 
-			<search className="rise-in mt-5 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-card p-2 shadow-[var(--shadow-card)]">
+			<search className="rise-in mt-5 flex flex-wrap items-center gap-2 rounded-base border-2 border-border bg-secondary-background p-2 shadow-shadow">
 				<div className="relative min-w-52 flex-1">
-					<SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
+					<SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
 					<TextInput
 						aria-label="Search events by name"
 						placeholder="Search events"
@@ -149,7 +127,7 @@ function Dashboard() {
 						onChange={(e) => setMinPrice(e.target.value)}
 						className="w-24"
 					/>
-					<span aria-hidden className="text-ink-faint">
+					<span aria-hidden className="text-muted-foreground">
 						–
 					</span>
 					<TextInput
@@ -171,31 +149,25 @@ function Dashboard() {
 
 			{error ? (
 				<div className="mt-5">
-					<ErrorPanel message={error} onRetry={() => load()} />
+					<ErrorPanel message={error.message} onRetry={() => refetch()} />
 				</div>
 			) : null}
 
-			{loading ? (
+			{isPending ? (
 				<div className="mt-5 flex flex-col gap-3" aria-hidden>
 					{[0, 1, 2, 3].map((i) => (
-						<div
-							key={i}
-							className="flex h-16 animate-pulse rounded-xl border border-line bg-card px-5"
-						>
-							<div className="my-auto h-8 w-10 rounded bg-canvas-deep" />
-							<div className="my-auto ml-5 h-3 w-1/3 rounded bg-canvas-deep" />
-						</div>
+						<Skeleton key={i} className="h-16" />
 					))}
 				</div>
 			) : events && events.length > 0 ? (
-				<div className="mt-5 flex flex-col gap-6">
+				<div className="mt-4 flex flex-col gap-5">
 					{groups.map(([month, monthEvents]) => (
 						<section key={month}>
-							<h2 className="label-voice mb-2 px-1 text-ink-faint">
+							<h2 className="label-voice mb-2 px-1 text-muted-foreground">
 								{month} · {monthEvents.length}{" "}
 								{monthEvents.length === 1 ? "event" : "events"}
 							</h2>
-							<ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-[var(--shadow-card)]">
+							<ul className="divide-y-2 divide-border overflow-hidden rounded-base border-2 border-border bg-secondary-background shadow-shadow">
 								{monthEvents.map((event) => (
 									<EventRow key={event.id} event={event} />
 								))}

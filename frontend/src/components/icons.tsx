@@ -139,10 +139,28 @@ export function CalendarIcon(props: SVGProps<SVGSVGElement>) {
 	);
 }
 
-export function SeatPlusIcon(props: SVGProps<SVGSVGElement>) {
+export function SquarePlusIcon(props: SVGProps<SVGSVGElement>) {
 	return (
 		<Svg {...props}>
-			<path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM12 14v4M10 16h4" />
+			<rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+			<path d="M12 8v8M8 12h8" />
+		</Svg>
+	);
+}
+
+export function SunIcon(props: SVGProps<SVGSVGElement>) {
+	return (
+		<Svg {...props}>
+			<circle cx="12" cy="12" r="4" />
+			<path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
+		</Svg>
+	);
+}
+
+export function MoonIcon(props: SVGProps<SVGSVGElement>) {
+	return (
+		<Svg {...props}>
+			<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
 		</Svg>
 	);
 }

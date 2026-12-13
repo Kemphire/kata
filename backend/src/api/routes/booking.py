@@ -3,8 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from api.core.deps import get_booking_service, require_permission
-from api.db.models import User
+from api.core.deps import get_booking_service, get_event_service, require_permission
+from api.db.models import Booking, User
 from api.dto.booking import BookingRequest, BookingResponse
 from api.exceptions.booking import (
     BookingDoesNotExist,
@@ -13,12 +13,24 @@ from api.exceptions.booking import (
     InsufficientCapacity,
 )
 from api.exceptions.event import EventDoesNotExist
+from api.routes.event import fill_remaining_seats
 from api.routes.event import router as event_router
 from api.services.booking import BookingService
+from api.services.event import EventService
 
 router = APIRouter()
 
 BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
+EventServiceDep = Annotated[EventService, Depends(get_event_service)]
+
+
+async def booking_response(
+    booking: Booking, event_service: EventService
+) -> BookingResponse:
+    """BookingResponse whose nested event carries its remaining seats."""
+    return BookingResponse.model_validate(booking).model_copy(
+        update={"event": await fill_remaining_seats(event_service, booking.event)}
+    )
 
 
 @event_router.post(
@@ -31,6 +43,7 @@ async def book_event(
     request: BookingRequest,
     user: Annotated[User, Depends(require_permission("bookings", "create"))],
     booking_service: BookingServiceDep,
+    event_service: EventServiceDep,
 ) -> BookingResponse:
     try:
         booking = await booking_service.book_event(
@@ -51,16 +64,17 @@ async def book_event(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event has already started",
         ) from exc
-    return BookingResponse.model_validate(booking)
+    return await booking_response(booking, event_service)
 
 
 @router.get("/me", response_model=list[BookingResponse])
 async def list_bookings(
     user: Annotated[User, Depends(require_permission("bookings", "read"))],
     booking_service: BookingServiceDep,
+    event_service: EventServiceDep,
 ) -> list[BookingResponse]:
     bookings = await booking_service.list_bookings(user_id=user.id)
-    return [BookingResponse.model_validate(booking) for booking in bookings]
+    return [await booking_response(booking, event_service) for booking in bookings]
 
 
 @router.post("/{id}/cancel", response_model=BookingResponse)
@@ -68,6 +82,7 @@ async def cancel_booking(
     id: UUID,
     user: Annotated[User, Depends(require_permission("bookings", "update"))],
     booking_service: BookingServiceDep,
+    event_service: EventServiceDep,
 ) -> BookingResponse:
     try:
         booking = await booking_service.cancel_booking(booking_id=id, user_id=user.id)
@@ -86,4 +101,4 @@ async def cancel_booking(
             status_code=status.HTTP_409_CONFLICT,
             detail="Event has already started",
         ) from exc
-    return BookingResponse.model_validate(booking)
+    return await booking_response(booking, event_service)

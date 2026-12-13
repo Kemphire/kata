@@ -1,69 +1,46 @@
-import { type FormEvent, useEffect, useState } from "react";
-import {
-	Button,
-	Dialog,
-	DialogHeader,
-	ErrorPanel,
-	Field,
-	Spinner,
-	TextInput,
-} from "#/components/ui";
-import { addSeats } from "#/lib/events";
+import { useForm } from "@tanstack/react-form";
+import * as v from "valibot";
+import { StringField } from "#/components/forms/form-fields";
+import { Button } from "#/components/ui/button";
+import { Dialog, DialogHeader } from "#/components/ui/dialog";
+import { ErrorPanel, Spinner } from "#/components/ui/feedback";
 import { formatEventDate } from "#/lib/format";
-import type { Event } from "#/lib/types";
+import { useAddSeats } from "#/lib/queries";
+import { addSeatsFormSchema, type Event } from "#/lib/schemas";
 
+/**
+ * Add seats to an event. The form's single field validates through the
+ * valibot seats schema; the mutation owns submitting + error state.
+ */
 export function AddSeatsDialog({
 	event,
-	open,
 	onClose,
-	onSaved,
 }: {
-	event: Event | null;
-	open: boolean;
+	event: Event;
 	onClose: () => void;
-	onSaved: () => void;
 }) {
-	const [seats, setSeats] = useState("");
-	const [error, setError] = useState<string | null>(null);
-	const [submitting, setSubmitting] = useState(false);
+	const addSeatsMutation = useAddSeats();
 
-	useEffect(() => {
-		if (open) {
-			setSeats("");
-			setError(null);
-			setSubmitting(false);
-		}
-	}, [open]);
-
-	if (!event) return null;
-
-	const submit = async (formEvent: FormEvent) => {
-		formEvent.preventDefault();
-		const count = Number(seats);
-		if (!Number.isInteger(count) || count < 1) {
-			setError("Add at least one seat.");
-			return;
-		}
-		setSubmitting(true);
-		setError(null);
-		try {
-			await addSeats(event.id, count);
-			onSaved();
-			onClose();
-		} catch (cause) {
-			setError(
-				cause instanceof Error
-					? cause.message
-					: "Couldn't add seats. Please try again.",
-			);
-		} finally {
-			setSubmitting(false);
-		}
-	};
+	const form = useForm({
+		defaultValues: { seats: "" },
+		onSubmit: async ({ value }) => {
+			const parsed = v.safeParse(addSeatsFormSchema, value);
+			if (!parsed.success) return;
+			try {
+				await addSeatsMutation.mutateAsync({
+					id: event.id,
+					seats: parsed.output.seats,
+				});
+				onClose();
+			} catch {
+				// The failure renders from addSeatsMutation.error below.
+			}
+		},
+	});
 
 	return (
 		<Dialog
-			open={open}
+			open
 			onClose={onClose}
 			labelledBy="add-seats-title"
 			width="max-w-sm"
@@ -73,39 +50,63 @@ export function AddSeatsDialog({
 				title="Add seats"
 				subtitle={`${event.name} · ${formatEventDate(event.starts_at)}`}
 			/>
-			<form onSubmit={submit} noValidate className="px-6 py-5">
-				<div className="flex items-end justify-between gap-4">
-					<div className="flex-1">
-						<Field
+			<form
+				onSubmit={(formEvent) => {
+					formEvent.preventDefault();
+					form.handleSubmit();
+				}}
+				noValidate
+				className="px-6 py-5"
+			>
+				<form.Field
+					name="seats"
+					validators={{ onChange: addSeatsFormSchema.entries.seats }}
+				>
+					{(field) => (
+						<StringField
 							label="Seats to add"
 							htmlFor="add-seats-count"
 							hint={`Current capacity: ${event.capacity}`}
-						>
-							<TextInput
-								id="add-seats-count"
-								type="number"
-								min="1"
-								step="1"
-								placeholder="e.g. 25"
-								value={seats}
-								onChange={(e) => setSeats(e.target.value)}
-							/>
-						</Field>
-					</div>
-				</div>
-				{error ? (
+							field={field}
+							inputProps={{
+								type: "number",
+								min: "1",
+								step: "1",
+								placeholder: "e.g. 25",
+							}}
+						/>
+					)}
+				</form.Field>
+				{addSeatsMutation.error ? (
 					<div className="mt-4">
-						<ErrorPanel message={error} />
+						<ErrorPanel message={addSeatsMutation.error.message} />
 					</div>
 				) : null}
 				<div className="mt-5 flex justify-end gap-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel
 					</Button>
-					<Button type="submit" disabled={submitting}>
-						{submitting ? <Spinner /> : null}
-						{submitting ? "Adding…" : "Add seats"}
-					</Button>
+					<form.Subscribe
+						selector={(state) =>
+							[state.isSubmitting, state.isValidating] as const
+						}
+					>
+						{([isSubmitting, isValidating]) => (
+							<Button
+								type="submit"
+								disabled={
+									isSubmitting || isValidating || addSeatsMutation.isPending
+								}
+							>
+								{isSubmitting || addSeatsMutation.isPending ? (
+									<Spinner />
+								) : null}
+								{isSubmitting || addSeatsMutation.isPending
+									? "Adding…"
+									: "Add seats"}
+							</Button>
+						)}
+					</form.Subscribe>
 				</div>
 			</form>
 		</Dialog>

@@ -5,7 +5,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kata — Event tickets</title>
-    <meta name="theme-color" content="#1c1128" />
+    <script>
+      /* Pre-hydration theme resolution: stored choice wins, else system. */
+      (function () {
+        var theme = null;
+        try {
+          theme = localStorage.getItem("kata-theme");
+        } catch (e) {}
+        var dark =
+          theme === "dark" ||
+          (theme !== "light" &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

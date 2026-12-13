@@ -1,147 +1,96 @@
-import { type FormEvent, useEffect, useState } from "react";
-import {
-	Button,
-	Dialog,
-	DialogHeader,
-	ErrorPanel,
-	Field,
-	Select,
-	Spinner,
-	TextInput,
-} from "#/components/ui";
-import { createEvent, updateEvent } from "#/lib/events";
-import {
-	formatEventDate,
-	fromDateTimeLocalValue,
-	toDateTimeLocalValue,
-} from "#/lib/format";
+import { useForm } from "@tanstack/react-form";
+import { useEffect, useMemo } from "react";
+import * as v from "valibot";
+import { SelectField, StringField } from "#/components/forms/form-fields";
+import { Button } from "#/components/ui/button";
+import { Dialog, DialogHeader } from "#/components/ui/dialog";
+import { ErrorPanel, Spinner } from "#/components/ui/feedback";
+import { listAllEvents, suggestEventCode } from "#/lib/events";
+import { formatEventDate } from "#/lib/format";
+import { queryKeys, useAllEvents, useSaveEvent } from "#/lib/queries";
+import { queryClient } from "#/lib/query-client";
 import {
 	EVENT_CATEGORIES,
 	type Event,
-	type EventCategory,
-	type EventDraft,
-} from "#/lib/types";
+	emptyEventFormInput,
+	eventCodeSchema,
+	eventFormInputFromEvent,
+	eventFormSchema,
+} from "#/lib/schemas";
 
-type FormState = {
-	event_code: string;
-	name: string;
-	category: EventCategory;
-	ticket_price: string;
-	venue: string;
-	starts_at: string;
-	capacity: string;
-};
-
-const emptyForm: FormState = {
-	event_code: "",
-	name: "",
-	category: "concert",
-	ticket_price: "",
-	venue: "",
-	starts_at: "",
-	capacity: "",
-};
-
-function formFromEvent(event: Event): FormState {
-	return {
-		event_code: String(event.event_code),
-		name: event.name,
-		category: event.category,
-		ticket_price: String(event.ticket_price),
-		venue: event.venue,
-		starts_at: toDateTimeLocalValue(event.starts_at),
-		capacity: String(event.capacity),
-	};
-}
-
-function validate(form: FormState): Partial<Record<keyof FormState, string>> {
-	const errors: Partial<Record<keyof FormState, string>> = {};
-	if (!form.event_code || !Number.isFinite(Number(form.event_code))) {
-		errors.event_code = "A numeric event code is required.";
-	}
-	if (!form.name.trim()) errors.name = "Give the event a name.";
-	if (!form.venue.trim()) errors.venue = "Where does it happen?";
-	const price = Number(form.ticket_price);
-	if (!form.ticket_price || !Number.isFinite(price) || price <= 0) {
-		errors.ticket_price = "Price must be greater than zero.";
-	}
-	if (!form.starts_at) errors.starts_at = "Pick a date and time.";
-	const capacity = Number(form.capacity);
-	if (!form.capacity || !Number.isInteger(capacity) || capacity <= 0) {
-		errors.capacity = "Capacity must be a whole number above zero.";
-	}
-	return errors;
-}
-
+/**
+ * New/edit event dialog. TanStack Form owns the fields; the event code
+ * checks uniqueness with a debounced async validator, and new dialogs
+ * auto-fill a suggested free code from the catalog.
+ */
 export function EventFormDialog({
 	event,
-	open,
 	onClose,
-	onSaved,
 }: {
 	event: Event | null;
-	open: boolean;
 	onClose: () => void;
-	onSaved: () => void;
 }) {
 	const editing = event !== null;
-	const [form, setForm] = useState<FormState>(emptyForm);
-	const [errors, setErrors] = useState<
-		Partial<Record<keyof FormState, string>>
-	>({});
-	const [apiError, setApiError] = useState<string | null>(null);
-	const [submitting, setSubmitting] = useState(false);
+	const saveMutation = useSaveEvent();
 
-	useEffect(() => {
-		if (open) {
-			setForm(event ? formFromEvent(event) : emptyForm);
-			setErrors({});
-			setApiError(null);
-			setSubmitting(false);
-		}
-	}, [open, event]);
-
-	const set = (key: keyof FormState) => (value: string) =>
-		setForm((current) => ({ ...current, [key]: value }));
-
-	const submit = async (formEvent: FormEvent) => {
-		formEvent.preventDefault();
-		const nextErrors = validate(form);
-		setErrors(nextErrors);
-		if (Object.keys(nextErrors).length > 0) return;
-		setSubmitting(true);
-		setApiError(null);
-		const draft: EventDraft = {
-			event_code: Number(form.event_code),
-			name: form.name.trim(),
-			category: form.category,
-			ticket_price: Number(form.ticket_price),
-			venue: form.venue.trim(),
-			starts_at: fromDateTimeLocalValue(form.starts_at),
-			capacity: Number(form.capacity),
-		};
-		try {
-			if (editing && event) {
-				await updateEvent(event.id, draft);
-			} else {
-				await createEvent(draft);
+	const form = useForm({
+		defaultValues: editing
+			? eventFormInputFromEvent(event)
+			: emptyEventFormInput,
+		onSubmit: async ({ value }) => {
+			const parsed = v.safeParse(eventFormSchema, value);
+			if (!parsed.success) return;
+			try {
+				await saveMutation.mutateAsync({ id: event?.id, draft: parsed.output });
+				onClose();
+			} catch {
+				// The failure renders from saveMutation.error below.
 			}
-			onSaved();
-			onClose();
-		} catch (cause) {
-			setApiError(
-				cause instanceof Error
-					? cause.message
-					: "Couldn't save the event. Please try again.",
-			);
-		} finally {
-			setSubmitting(false);
+		},
+	});
+
+	// Suggested next free code, only fetched for new events.
+	const suggestionQuery = useAllEvents(!editing);
+	const suggestedCode = useMemo(
+		() =>
+			suggestionQuery.data ? suggestEventCode(suggestionQuery.data) : null,
+		[suggestionQuery.data],
+	);
+
+	// Auto-fill once the suggestion arrives, if the field is still empty.
+	useEffect(() => {
+		if (editing || suggestedCode === null) return;
+		const meta = form.getFieldMeta("event_code");
+		if (!meta?.isTouched && form.getFieldValue("event_code") === "") {
+			form.setFieldValue("event_code", String(suggestedCode));
 		}
+	}, [editing, suggestedCode, form]);
+
+	const fillSuggestedCode = () => {
+		if (suggestedCode !== null) {
+			form.setFieldValue("event_code", String(suggestedCode));
+		}
+	};
+
+	// Debounced async check against the full catalog (mirrors the 409 rule).
+	const checkEventCodeAvailable = async ({ value }: { value: string }) => {
+		const parsed = v.safeParse(eventCodeSchema, value);
+		if (!parsed.success) return undefined;
+		const catalog = await queryClient.fetchQuery({
+			queryKey: queryKeys.allEvents,
+			queryFn: ({ signal }) => listAllEvents(signal),
+			staleTime: 15_000,
+		});
+		const taken = catalog.some(
+			(other) => other.event_code === parsed.output && other.id !== event?.id,
+		);
+		if (taken) return `Event code ${parsed.output} is already in use.`;
+		return undefined;
 	};
 
 	return (
 		<Dialog
-			open={open}
+			open
 			onClose={onClose}
 			labelledBy="event-form-title"
 			width="max-w-lg"
@@ -155,109 +104,151 @@ export function EventFormDialog({
 						: "Everything here shows up on the public events page."
 				}
 			/>
-			<form onSubmit={submit} noValidate className="px-6 py-5">
+			<form
+				onSubmit={(formEvent) => {
+					formEvent.preventDefault();
+					form.handleSubmit();
+				}}
+				noValidate
+				className="px-6 py-5"
+			>
 				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<Field
-						label="Event code"
-						htmlFor="event-code"
-						error={errors.event_code}
+					<form.Field
+						name="event_code"
+						asyncDebounceMs={350}
+						validators={{
+							onChange: eventFormSchema.entries.event_code,
+							onChangeAsync: checkEventCodeAvailable,
+						}}
 					>
-						<TextInput
-							id="event-code"
-							type="number"
-							value={form.event_code}
-							onChange={(e) => set("event_code")(e.target.value)}
-							invalid={Boolean(errors.event_code)}
-						/>
-					</Field>
-					<Field label="Category" htmlFor="event-category">
-						<Select
-							id="event-category"
-							value={form.category}
-							onChange={(e) => set("category")(e.target.value)}
-						>
-							{EVENT_CATEGORIES.map((category) => (
-								<option key={category} value={category}>
-									{category.charAt(0).toUpperCase() + category.slice(1)}
-								</option>
-							))}
-						</Select>
-					</Field>
-					<Field label="Name" htmlFor="event-name" error={errors.name}>
-						<TextInput
-							id="event-name"
-							value={form.name}
-							onChange={(e) => set("name")(e.target.value)}
-							invalid={Boolean(errors.name)}
-						/>
-					</Field>
-					<Field label="Venue" htmlFor="event-venue" error={errors.venue}>
-						<TextInput
-							id="event-venue"
-							value={form.venue}
-							onChange={(e) => set("venue")(e.target.value)}
-							invalid={Boolean(errors.venue)}
-						/>
-					</Field>
-					<Field
-						label="Ticket price ($)"
-						htmlFor="event-price"
-						error={errors.ticket_price}
+						{(field) => (
+							<div>
+								<StringField
+									label="Event code"
+									htmlFor="event-code"
+									field={field}
+									inputProps={{ type: "number", min: "1" }}
+								/>
+								{!editing && suggestedCode !== null ? (
+									<button
+										type="button"
+										onClick={fillSuggestedCode}
+										className="-mt-1 text-xs text-muted-foreground underline decoration-border underline-offset-2 hover:text-foreground"
+									>
+										Use suggested free code {suggestedCode}
+									</button>
+								) : null}
+							</div>
+						)}
+					</form.Field>
+					<form.Field name="category">
+						{(field) => (
+							<SelectField
+								label="Category"
+								htmlFor="event-category"
+								value={field.state.value as string}
+								onChange={(value) =>
+									field.handleChange(value as typeof field.state.value)
+								}
+								errors={field.state.meta.errors}
+							>
+								{EVENT_CATEGORIES.map((category) => (
+									<option key={category} value={category}>
+										{category.charAt(0).toUpperCase() + category.slice(1)}
+									</option>
+								))}
+							</SelectField>
+						)}
+					</form.Field>
+					<form.Field
+						name="name"
+						validators={{ onChange: eventFormSchema.entries.name }}
 					>
-						<TextInput
-							id="event-price"
-							type="number"
-							min="0.01"
-							step="0.01"
-							value={form.ticket_price}
-							onChange={(e) => set("ticket_price")(e.target.value)}
-							invalid={Boolean(errors.ticket_price)}
-						/>
-					</Field>
-					<Field
-						label="Capacity"
-						htmlFor="event-capacity"
-						error={errors.capacity}
-						hint={editing ? "Use “Add seats” to increase it." : undefined}
+						{(field) => (
+							<StringField label="Name" htmlFor="event-name" field={field} />
+						)}
+					</form.Field>
+					<form.Field
+						name="venue"
+						validators={{ onChange: eventFormSchema.entries.venue }}
 					>
-						<TextInput
-							id="event-capacity"
-							type="number"
-							min="1"
-							value={form.capacity}
-							onChange={(e) => set("capacity")(e.target.value)}
-							invalid={Boolean(errors.capacity)}
-						/>
-					</Field>
-					<div className="sm:col-span-2">
-						<Field
-							label="Starts at"
-							htmlFor="event-starts"
-							error={errors.starts_at}
-						>
-							<TextInput
-								id="event-starts"
-								type="datetime-local"
-								value={form.starts_at}
-								onChange={(e) => set("starts_at")(e.target.value)}
-								invalid={Boolean(errors.starts_at)}
+						{(field) => (
+							<StringField label="Venue" htmlFor="event-venue" field={field} />
+						)}
+					</form.Field>
+					<form.Field
+						name="ticket_price"
+						validators={{ onChange: eventFormSchema.entries.ticket_price }}
+					>
+						{(field) => (
+							<StringField
+								label="Ticket price ($)"
+								htmlFor="event-price"
+								field={field}
+								inputProps={{ type: "number", min: "0.01", step: "0.01" }}
 							/>
-						</Field>
+						)}
+					</form.Field>
+					<form.Field
+						name="capacity"
+						validators={{ onChange: eventFormSchema.entries.capacity }}
+					>
+						{(field) => (
+							<StringField
+								label="Capacity"
+								htmlFor="event-capacity"
+								hint={editing ? "Use “Add seats” to increase it." : undefined}
+								field={field}
+								inputProps={{ type: "number", min: "1" }}
+							/>
+						)}
+					</form.Field>
+					<div className="sm:col-span-2">
+						<form.Field
+							name="starts_at"
+							validators={{ onChange: eventFormSchema.entries.starts_at }}
+						>
+							{(field) => (
+								<StringField
+									label="Starts at"
+									htmlFor="event-starts"
+									field={field}
+									inputProps={{ type: "datetime-local" }}
+								/>
+							)}
+						</form.Field>
 					</div>
 				</div>
-				{apiError ? (
+				{saveMutation.error ? (
 					<div className="mt-4">
-						<ErrorPanel message={apiError} />
+						<ErrorPanel message={saveMutation.error.message} />
 					</div>
 				) : null}
 				<div className="mt-5 flex justify-end gap-2">
 					<Button type="button" variant="secondary" onClick={onClose}>
 						Cancel
 					</Button>
-					<Button type="submit" disabled={submitting}>
-						{submitting ? <Spinner /> : null}
-						{submitting ? "Saving…" : editing ? "Save changes" : "Create event"}
-					</Button>
+					<form.Subscribe
+						selector={(state) =>
+							[state.isSubmitting, state.isValidating] as const
+						}
+					>
+						{([isSubmitting, isValidating]) => (
+							<Button
+								type="submit"
+								disabled={
+									isSubmitting || isValidating || saveMutation.isPending
+								}
+							>
+								{isSubmitting || saveMutation.isPending ? <Spinner /> : null}
+								{isSubmitting || saveMutation.isPending
+									? "Saving…"
+									: editing
+										? "Save changes"
+										: "Create event"}
+							</Button>
+						)}
+					</form.Subscribe>
 				</div>
 			</form>
 		</Dialog>

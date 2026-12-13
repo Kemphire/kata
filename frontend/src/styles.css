@@ -2,63 +2,132 @@
 
 /*
  * Kata — event ticket booking.
- * World: deep violet shell around a lavender-tinted light workspace,
- * one violet accent family, white cards on hairline violet borders.
+ * World: sleek neobrutalism. Flat grounds, thick-but-quiet 2px borders,
+ * small hard offset shadows, one sage-green accent family, muted pastel
+ * chips. Space Grotesk carries the geometry without shouting. Light is
+ * warm paper; dark is warm near-black with light borders. The theme
+ * switches via a `.dark` class on <html> (index.html pre-hydration).
  */
 
-@theme {
-	/* Shell (dark violet rail / gate) */
-	--color-shell-950: oklch(0.21 0.045 295);
-	--color-shell-900: oklch(0.25 0.055 296);
-	--color-shell-800: oklch(0.31 0.065 296);
-	--color-shell-700: oklch(0.38 0.075 296);
-	--color-shell-600: oklch(0.46 0.09 296);
-	--color-shell-300: oklch(0.72 0.05 299);
-	--color-shell-200: oklch(0.8 0.04 300);
-	--color-shell-100: oklch(0.88 0.028 300);
+/* ------------------------------------------------------------- Faces */
 
-	/* Workspace (lavender-tinted light) */
-	--color-canvas: oklch(0.968 0.013 300);
-	--color-canvas-deep: oklch(0.945 0.022 300);
-	--color-card: #ffffff;
-	--color-line: oklch(0.905 0.026 300);
-	--color-line-strong: oklch(0.855 0.035 300);
+@font-face {
+	font-family: "Space Grotesk";
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url("/fonts/space-grotesk-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+		U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+		U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: "Space Grotesk";
+	font-style: normal;
+	font-weight: 300 700;
+	font-display: swap;
+	src: url("/fonts/space-grotesk-latin-ext.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+		U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+		U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
-	/* The violet accent family (single hue ~295) */
-	--color-accent-50: oklch(0.958 0.02 300);
-	--color-accent-100: oklch(0.93 0.038 300);
-	--color-accent-200: oklch(0.88 0.055 299);
-	--color-accent-300: oklch(0.8 0.085 298);
-	--color-accent-400: oklch(0.7 0.135 297);
-	--color-accent-500: oklch(0.58 0.175 296);
-	--color-accent-600: oklch(0.5 0.19 295);
-	--color-accent-700: oklch(0.43 0.17 295);
-	--color-accent-800: oklch(0.36 0.135 295);
-	--color-accent-900: oklch(0.29 0.1 295);
+/* ------------------------------------------------------------ Tokens */
 
-	/* Ink on light surfaces, tinted from the same hue */
-	--color-ink: oklch(0.27 0.035 295);
-	--color-ink-soft: oklch(0.4 0.035 295);
-	--color-ink-mute: oklch(0.5 0.03 295);
-	--color-ink-faint: oklch(0.66 0.025 295);
+:root {
+	--border-radius: 6px;
+	/* Small hard offset shadows — sleek, not slabby. */
+	--box-shadow-x: 2px;
+	--box-shadow-y: 2px;
 
-	/* Semantic state (restrained, meaning-carrying only) */
-	--color-danger-600: oklch(0.52 0.17 22);
-	--color-danger-700: oklch(0.44 0.15 22);
-	--color-danger-100: oklch(0.94 0.03 22);
+	--heading-font-weight: 600;
+	--base-font-weight: 400;
+
+	/* Light: warm paper ground, white panels, near-black ink. */
+	--background: oklch(0.945 0.007 90);
+	--secondary-background: oklch(1 0 0);
+	--foreground: oklch(0.21 0.01 90);
+	--muted-foreground: oklch(0.45 0.012 90);
+
+	/* The one accent family: sage green. Fills stay light enough to carry
+	   dark ink at every text size. */
+	--main: oklch(0.74 0.09 152);
+	--main-strong: oklch(0.68 0.1 152);
+	--main-foreground: oklch(0.22 0.03 152);
+
+	/* Semantic red: soft fill, dark ink, reserved for meaning. */
+	--danger: oklch(0.72 0.13 25);
+	--danger-strong: oklch(0.64 0.14 25);
+	--danger-foreground: oklch(0.3 0.09 25);
+	--danger-ink: oklch(0.3 0.09 25);
+	--danger-soft: oklch(0.9 0.045 25);
+
+	--border: oklch(0.24 0.01 90);
+	--ring: oklch(0.24 0.01 90);
+	--overlay: oklch(0.21 0.01 90 / 0.55);
+}
+
+.dark {
+	--background: oklch(0.17 0.008 90);
+	--secondary-background: oklch(0.23 0.01 90);
+	--foreground: oklch(0.92 0.008 90);
+	--muted-foreground: oklch(0.68 0.01 90);
+
+	--main: oklch(0.68 0.09 152);
+	--main-strong: oklch(0.74 0.09 152);
+	--main-foreground: oklch(0.18 0.03 152);
+
+	--danger: oklch(0.68 0.13 25);
+	--danger-strong: oklch(0.74 0.12 25);
+	/* Light red ink for danger text on dark panels. */
+	--danger-foreground: oklch(0.84 0.085 25);
+	/* Dark ink reserved for the solid danger fill. */
+	--danger-ink: oklch(0.2 0.06 25);
+	--danger-soft: oklch(0.32 0.06 25);
+
+	--border: oklch(0.84 0.008 90);
+	--ring: oklch(0.84 0.008 90);
+	--overlay: oklch(0.1 0.005 90 / 0.65);
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-secondary-background: var(--secondary-background);
+	--color-foreground: var(--foreground);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-main: var(--main);
+	--color-main-strong: var(--main-strong);
+	--color-main-foreground: var(--main-foreground);
+	--color-danger: var(--danger);
+	--color-danger-strong: var(--danger-strong);
+	--color-danger-foreground: var(--danger-foreground);
+	--color-danger-ink: var(--danger-ink);
+	--color-danger-soft: var(--danger-soft);
+	--color-border: var(--border);
+	--color-ring: var(--ring);
+	--color-overlay: var(--overlay);
+
+	--shadow-shadow: var(--box-shadow-x) var(--box-shadow-y) 0px 0px
+		var(--border);
+
+	/* Utility anchors for the hover press-in translate. */
+	--spacing-boxShadowX: var(--box-shadow-x);
+	--spacing-boxShadowY: var(--box-shadow-y);
+
+	--radius-base: var(--border-radius);
 
 	--font-sans:
-		ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-		Arial, sans-serif;
+		"Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+		Roboto, sans-serif;
+	--font-heading:
+		"Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+		Roboto, sans-serif;
 
-	--radius-card: 0.75rem;
-	--radius-control: 0.5rem;
-
-	--shadow-card: 0 1px 2px oklch(0.27 0.035 295 / 0.06), 0 4px 16px oklch(0.27 0.035 295 / 0.05);
-	--shadow-pop: 0 2px 4px oklch(0.21 0.045 295 / 0.1), 0 12px 40px oklch(0.21 0.045 295 / 0.18);
-
-	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+	--font-weight-base: var(--base-font-weight);
+	--font-weight-heading: var(--heading-font-weight);
 }
+
+/* ------------------------------------------------------- Base layer */
 
 @layer base {
 	* {
@@ -71,27 +140,38 @@
 		min-height: 100%;
 	}
 
+	html {
+		color-scheme: light;
+	}
+
+	html.dark {
+		color-scheme: dark;
+	}
+
 	body {
 		margin: 0;
-		background: var(--color-canvas);
-		color: var(--color-ink);
+		background-color: var(--background);
+		color: var(--foreground);
 		font-family: var(--font-sans);
+		font-weight: var(--base-font-weight);
 		-webkit-font-smoothing: antialiased;
 		text-rendering: optimizeLegibility;
 	}
 
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		font-family: var(--font-heading);
+		font-weight: var(--heading-font-weight);
+		letter-spacing: -0.01em;
+	}
+
 	::selection {
-		background: var(--color-accent-200);
-		color: var(--color-accent-900);
-	}
-
-	:focus-visible {
-		outline: 2px solid var(--color-accent-500);
-		outline-offset: 2px;
-	}
-
-	.on-shell :focus-visible {
-		outline-color: var(--color-shell-200);
+		background-color: var(--main);
+		color: var(--main-foreground);
 	}
 
 	input,
@@ -99,33 +179,104 @@
 	select {
 		font: inherit;
 		color: inherit;
+		caret-color: var(--main-strong);
 	}
 
-	/* Scrollbars drawn from the world's palette, not browser defaults. */
+	/* Quiet scrollbars drawn from the palette, not browser defaults. */
 	* {
 		scrollbar-width: thin;
-		scrollbar-color: var(--color-accent-300) transparent;
+		scrollbar-color: var(--border) transparent;
 	}
 }
+
+/* --------------------------------------------------------- Patterns */
+
+/* Subtle dot grid for the auth gate's stage. */
+.dot-grid {
+	background-image: radial-gradient(
+		oklch(0 0 0 / 0.08) 1px,
+		transparent 1px
+	);
+	background-size: 18px 18px;
+}
+
+.dark .dot-grid {
+	background-image: radial-gradient(
+		oklch(1 0 0 / 0.07) 1px,
+		transparent 1px
+	);
+}
+
+/* ------------------------------------------------- Category chip fills */
+
+/* Muted pastel fills carry dark ink in light; in dark they invert to deep
+   tints with light ink so nothing glares. Constant across surfaces. */
+.chip-concert {
+	background-color: oklch(0.9 0.045 300);
+	color: oklch(0.3 0.05 300);
+}
+.chip-conference {
+	background-color: oklch(0.9 0.04 210);
+	color: oklch(0.3 0.045 210);
+}
+.chip-sports {
+	background-color: oklch(0.91 0.06 100);
+	color: oklch(0.32 0.05 100);
+}
+.chip-theatre {
+	background-color: oklch(0.89 0.045 15);
+	color: oklch(0.32 0.06 15);
+}
+
+.dark .chip-concert {
+	background-color: oklch(0.33 0.045 300);
+	color: oklch(0.88 0.03 300);
+}
+.dark .chip-conference {
+	background-color: oklch(0.33 0.04 210);
+	color: oklch(0.88 0.025 210);
+}
+.dark .chip-sports {
+	background-color: oklch(0.34 0.05 100);
+	color: oklch(0.89 0.035 100);
+}
+.dark .chip-theatre {
+	background-color: oklch(0.33 0.04 15);
+	color: oklch(0.88 0.035 15);
+}
+
+/* -------------------------------------------------------- Utilities */
 
 /* Tabular figures wherever numbers line up. */
 .tnum {
 	font-variant-numeric: tabular-nums;
 }
 
+/* Nav selection keyed to the router's data-status attribute. Attribute
+   selectors outrank single-class utilities, so the active state can never
+   be out-ordered by Tailwind's emission order. */
+.nav-item[data-status="active"] {
+	border-color: var(--border);
+	background-color: var(--main);
+	color: var(--main-foreground);
+	box-shadow: var(--shadow-shadow);
+}
+
 /* Small uppercase label voice used across the app (table heads, meta). */
 .label-voice {
 	font-size: 0.6875rem;
-	font-weight: 600;
+	font-weight: 500;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 }
+
+/* --------------------------------------------------------- Motion */
 
 /* The one authored moment: workspace content rises into place. */
 @keyframes rise-in {
 	from {
 		opacity: 0;
-		transform: translateY(10px);
+		transform: translateY(8px);
 	}
 	to {
 		opacity: 1;
@@ -134,13 +285,13 @@
 }
 
 .rise-in {
-	animation: rise-in 0.42s var(--ease-out-expo) both;
+	animation: rise-in 0.32s ease-out both;
 }
 
 @keyframes dialog-in {
 	from {
 		opacity: 0;
-		transform: translateY(8px) scale(0.985);
+		transform: translateY(10px) scale(0.98);
 	}
 	to {
 		opacity: 1;
@@ -149,7 +300,7 @@
 }
 
 .dialog-in {
-	animation: dialog-in 0.22s var(--ease-out-expo) both;
+	animation: dialog-in 0.2s ease-out both;
 }
 
 @keyframes fade-in {
@@ -162,7 +313,7 @@
 }
 
 .fade-in {
-	animation: fade-in 0.18s ease-out both;
+	animation: fade-in 0.15s ease-out both;
 }
 
 @keyframes spin {

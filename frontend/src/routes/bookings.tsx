@@ -1,18 +1,12 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AppShell } from "#/components/app-shell";
+import { CancelBookingDialog } from "#/components/cancel-booking-dialog";
 import { CategoryChip } from "#/components/event-row";
-import { CloseIcon } from "#/components/icons";
-import {
-	Badge,
-	Button,
-	Dialog,
-	EmptyState,
-	ErrorPanel,
-	Spinner,
-} from "#/components/ui";
+import { Button } from "#/components/ui/button";
+import { EmptyState, ErrorPanel } from "#/components/ui/feedback";
+import { Badge, Skeleton } from "#/components/ui/misc";
 import { getSessionSnapshot } from "#/lib/auth";
-import { cancelBooking, fetchMyBookings } from "#/lib/bookings";
 import {
 	formatDay,
 	formatEventDate,
@@ -22,7 +16,8 @@ import {
 	formatWeekday,
 	isPast,
 } from "#/lib/format";
-import type { Booking } from "#/lib/types";
+import { useMyBookings } from "#/lib/queries";
+import type { Booking } from "#/lib/schemas";
 
 export const Route = createFileRoute("/bookings")({
 	beforeLoad: ({ location }) => {
@@ -36,32 +31,9 @@ export const Route = createFileRoute("/bookings")({
 	component: MyBookings,
 });
 
+/** Booking list: one query hook; rows decide nothing about the data. */
 function MyBookings() {
-	const [bookings, setBookings] = useState<Booking[] | null>(null);
-	const [error, setError] = useState<string | null>(null);
-	const [loading, setLoading] = useState(true);
-
-	const load = useCallback(async (signal?: AbortSignal) => {
-		setLoading(true);
-		try {
-			const data = await fetchMyBookings(signal);
-			setBookings(data);
-			setError(null);
-		} catch (cause) {
-			if (signal?.aborted) return;
-			setError(
-				cause instanceof Error ? cause.message : "Couldn't load your bookings.",
-			);
-		} finally {
-			if (!signal?.aborted) setLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
-		const controller = new AbortController();
-		load(controller.signal);
-		return () => controller.abort();
-	}, [load]);
+	const { data: bookings, isPending, error, refetch } = useMyBookings();
 
 	// Newest booking first.
 	const sorted = useMemo(
@@ -79,11 +51,9 @@ function MyBookings() {
 	return (
 		<AppShell>
 			<header className="rise-in flex flex-wrap items-baseline justify-between gap-2">
-				<h1 className="text-2xl font-semibold tracking-[-0.02em] text-ink">
-					My Bookings
-				</h1>
-				<p className="tnum text-sm text-ink-mute">
-					{loading
+				<h1 className="text-2xl">My Bookings</h1>
+				<p className="tnum text-sm text-muted-foreground">
+					{isPending
 						? "Loading…"
 						: `${sorted.filter((b) => b.status === "confirmed").length} confirmed`}
 				</p>
@@ -91,19 +61,13 @@ function MyBookings() {
 
 			{error ? (
 				<div className="mt-5">
-					<ErrorPanel message={error} onRetry={() => load()} />
+					<ErrorPanel message={error.message} onRetry={() => refetch()} />
 				</div>
 			) : null}
-			{loading ? (
+			{isPending ? (
 				<div className="mt-5 flex flex-col gap-3" aria-hidden>
 					{[0, 1, 2].map((i) => (
-						<div
-							key={i}
-							className="flex h-16 animate-pulse rounded-xl border border-line bg-card px-5"
-						>
-							<div className="my-auto h-8 w-10 rounded bg-canvas-deep" />
-							<div className="my-auto ml-5 h-3 w-1/3 rounded bg-canvas-deep" />
-						</div>
+						<Skeleton key={i} className="h-16" />
 					))}
 				</div>
 			) : sorted.length === 0 ? (
@@ -114,7 +78,7 @@ function MyBookings() {
 						action={
 							<Link
 								to="/"
-								className="inline-flex h-10 items-center justify-center rounded-[var(--radius-control)] bg-accent-600 px-4 text-sm font-medium text-white transition-colors hover:bg-accent-700"
+								className="inline-flex h-10 items-center justify-center rounded-base border-2 border-border bg-main px-4 text-sm font-medium text-main-foreground shadow-shadow transition-all hover:translate-x-boxShadowX hover:translate-y-boxShadowY hover:shadow-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 							>
 								Browse events
 							</Link>
@@ -122,13 +86,12 @@ function MyBookings() {
 					/>
 				</div>
 			) : (
-				<ul className="mt-5 divide-y divide-line overflow-hidden rounded-xl border border-line bg-card shadow-[var(--shadow-card)]">
+				<ul className="mt-5 divide-y-2 divide-border overflow-hidden rounded-base border-2 border-border bg-secondary-background shadow-shadow">
 					{sorted.map((booking) => (
 						<BookingRow
 							key={booking.id}
 							booking={booking}
 							cancellable={confirmable(booking)}
-							onCancelled={() => load()}
 						/>
 					))}
 				</ul>
@@ -140,56 +103,32 @@ function MyBookings() {
 function BookingRow({
 	booking,
 	cancellable,
-	onCancelled,
 }: {
 	booking: Booking;
 	cancellable: boolean;
-	onCancelled: () => void;
 }) {
 	const [confirming, setConfirming] = useState(false);
-	const [cancelling, setCancelling] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	const { event } = booking;
 	const started = isPast(event.starts_at);
 
-	const cancel = async () => {
-		setCancelling(true);
-		setError(null);
-		try {
-			await cancelBooking(booking.id);
-			setConfirming(false);
-			onCancelled();
-		} catch (cause) {
-			setError(
-				cause instanceof Error
-					? cause.message
-					: "Couldn't cancel this booking.",
-			);
-		} finally {
-			setCancelling(false);
-		}
-	};
-
 	return (
-		<li className="rise-in transition-colors hover:bg-accent-50/60">
+		<li className="rise-in transition-colors hover:bg-background">
 			<div className="flex items-center gap-3 px-3 py-3 sm:gap-5 sm:px-5 sm:py-4">
-				<div className="flex w-14 shrink-0 flex-col items-center border-r border-line pr-3 sm:w-[72px]">
-					<span className="tnum text-xl font-semibold leading-none text-ink">
+				<div className="flex w-14 shrink-0 flex-col items-center border-r-2 border-border pr-3 sm:w-[72px]">
+					<span className="tnum text-xl font-heading leading-none">
 						{formatDay(event.starts_at)}
 					</span>
-					<span className="label-voice mt-1 text-ink-faint">
+					<span className="label-voice mt-1 text-muted-foreground">
 						{formatMonth(event.starts_at)}
 					</span>
-					<span className="text-[11px] text-ink-mute">
+					<span className="text-[11px] text-muted-foreground">
 						{formatWeekday(event.starts_at)}
 					</span>
 				</div>
 
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-						<h3 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
-							{event.name}
-						</h3>
+						<h3 className="text-[15px] font-medium">{event.name}</h3>
 						<CategoryChip category={event.category} />
 						{booking.status === "cancelled" ? (
 							<Badge tone="muted">Cancelled</Badge>
@@ -201,83 +140,48 @@ function BookingRow({
 							<Badge tone="tint">Confirmed</Badge>
 						)}
 					</div>
-					<p className="mt-1 truncate text-[13px] text-ink-mute">
+					<p className="mt-1 truncate text-[13px] text-muted-foreground">
 						{formatEventTime(event.starts_at)} · {event.venue}
 					</p>
 				</div>
 
 				<div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-5">
-					<span className="tnum text-sm text-ink-soft sm:w-28 sm:text-right">
-						<span className="font-semibold">
+					<span className="tnum sm:w-32 sm:text-right">
+						<span className="font-medium whitespace-nowrap">
 							{formatPrice(booking.total_price)}
 						</span>
-						<span className="block text-xs text-ink-faint sm:inline">
+						<span className="block text-xs text-muted-foreground sm:inline whitespace-nowrap">
 							{" "}
 							· {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
 						</span>
 					</span>
-					{cancellable ? (
-						<Button
-							variant="danger"
-							size="sm"
-							className="h-9"
-							onClick={() => setConfirming(true)}
-						>
-							Cancel
-						</Button>
-					) : (
-						<span className="hidden h-9 items-center text-[13px] text-ink-faint sm:inline-flex sm:w-[4.5rem] sm:justify-center">
-							—
-						</span>
-					)}
+					{/* Not cancellable is still a button: disabled, labelled with
+					    the reason, never a dash placeholder. */}
+					<Button
+						variant="danger"
+						size="sm"
+						className="h-9"
+						disabled={!cancellable}
+						title={
+							cancellable
+								? undefined
+								: booking.status === "cancelled"
+									? "This booking is already cancelled"
+									: "This event has already started"
+						}
+						onClick={() => setConfirming(true)}
+					>
+						{booking.status === "cancelled" ? "Cancelled" : "Cancel"}
+					</Button>
 				</div>
 			</div>
 
-			<Dialog
-				open={confirming}
-				onClose={() => setConfirming(false)}
-				labelledBy="cancel-dialog-title"
-				width="max-w-sm"
-			>
-				<div className="px-6 py-6">
-					<div className="flex items-start gap-3">
-						<span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-danger-100 text-danger-700">
-							<CloseIcon className="size-4" />
-						</span>
-						<div className="pr-8">
-							<h2
-								id="cancel-dialog-title"
-								className="text-base font-semibold text-ink"
-							>
-								Cancel this booking?
-							</h2>
-							<p className="tnum mt-1 text-sm text-ink-mute">
-								{booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}{" "}
-								for {event.name} · {formatPrice(booking.total_price)}. Your
-								seats go back on sale.
-							</p>
-						</div>
-					</div>
-					{error ? (
-						<p className="mt-4 text-sm text-danger-700" role="alert">
-							{error}
-						</p>
-					) : null}
-					<div className="mt-5 flex justify-end gap-2">
-						<Button variant="secondary" onClick={() => setConfirming(false)}>
-							Keep booking
-						</Button>
-						<Button
-							variant="danger-solid"
-							onClick={cancel}
-							disabled={cancelling}
-						>
-							{cancelling ? <Spinner /> : null}
-							{cancelling ? "Cancelling…" : "Cancel booking"}
-						</Button>
-					</div>
-				</div>
-			</Dialog>
+			{confirming ? (
+				<CancelBookingDialog
+					booking={booking}
+					onClose={() => setConfirming(false)}
+				/>
+			) : null}
 		</li>
 	);
 }
