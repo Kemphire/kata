@@ -53,7 +53,7 @@ export function RegisterForm({ redirectTo }: { redirectTo?: string }) {
 						label="Name"
 						htmlFor="register-name"
 						field={field}
-						inputProps={{ autoComplete: "name", placeholder: "Ada Lovelace" }}
+						inputProps={{ autoComplete: "name", placeholder: "Kartikey Shahi" }}
 					/>
 				)}
 			</form.Field>

@@ -26,6 +26,29 @@ jobs:
         run: uv sync --frozen --no-dev
         working-directory: backend
 
+      - name: Ping database
+        run: |
+          uv run python - <<'PY'
+          import asyncio
+
+          from api.core.deps import get_settings
+          from sqlalchemy.ext.asyncio import create_async_engine
+
+
+          async def main() -> None:
+              engine = create_async_engine(str(get_settings().db_url))
+              async with engine.connect() as conn:
+                  await conn.exec_driver_sql("select 1")
+              await engine.dispose()
+              print("database reachable")
+
+
+          asyncio.run(main())
+          PY
+        working-directory: backend
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+
       - name: Run migrations
         run: uv run alembic upgrade head
         working-directory: backend
